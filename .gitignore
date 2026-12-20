@@ -1,0 +1,13 @@
+node_modules/
+# Playwright output
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.auth/
+# Local settings (passwords for the test accounts)
+.env
+.env.*
+!.env.example
+# Checkouts of the apps made by the local run script
+.apps/

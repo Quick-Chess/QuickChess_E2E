@@ -38,3 +38,12 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   would only make runs differ.
 - **Required check** on all three repositories (the user's choice), switched on in the rulesets
   once the suite has been green on a few runs.
+
+## Step 2 — Logout waits for the server (first CI run)
+
+- The first CI run caught a real bug: "Log out" shows the login screen before the server has
+  removed the cookies, and the next page load cancelled `POST /auth/logout` (backend log:
+  `request aborted`), so the player stayed logged in. Fixed in the frontend (#112, `keepalive`).
+- The page object now waits for the server's answer to `POST /auth/logout` and checks it
+  succeeded, so the test proves the session really ended, and never races a page load fired in
+  the same instant.

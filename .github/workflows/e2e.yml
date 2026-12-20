@@ -3,8 +3,9 @@
 #   One job, "End-to-end (Playwright)":
 #     1. checks out the three repositories at the given commits (default: main);
 #     2. starts the backend (shared test database, a fresh JWT secret per run) on :3000 and the
-#        frontend's static build on :4173, like production (frontend and API on two origins of
-#        the same site);
+#        frontend's static build on :4173, both behind HTTPS (scripts/tls-proxy.mjs, a throwaway
+#        self-signed certificate) on :3443 and :4443, like production: https and wss, two origins
+#        of the same site. (WebKit sends the Secure session cookies only over HTTPS.)
 #     3. runs the suite: White in Chromium, Black in Firefox, phones as Pixel 7 (Chromium) and
 #        iPhone 15 (WebKit), accessibility scans (axe-core);
 #     4. uploads the HTML report, traces, videos and the backend log; writes a summary.
@@ -56,8 +57,8 @@ jobs:
     timeout-minutes: 30
     env:
       CI: true
-      FRONTEND_URL: http://localhost:4173
-      API_URL: http://localhost:3000
+      FRONTEND_URL: https://localhost:4443
+      API_URL: https://localhost:3443
       E2E_WHITE_USERNAME: e2e_white
       E2E_BLACK_USERNAME: e2e_black
       E2E_WHITE_PASSWORD: ${{ secrets.E2E_WHITE_PASSWORD }}
@@ -122,6 +123,12 @@ jobs:
           npm ci --prefix frontend
           npm ci --prefix e2e
 
+      - name: Throwaway HTTPS certificate for localhost
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+            -keyout "$RUNNER_TEMP/tls-key.pem" -out "$RUNNER_TEMP/tls-cert.pem" 2> /dev/null
+
       - name: Start the backend (test database)
         working-directory: backend
         run: |
@@ -136,16 +143,24 @@ jobs:
           NEXT_PUBLIC_BACKEND_URL="$API_URL" npm run build --prefix frontend
           nohup node e2e/scripts/serve-frontend.mjs frontend/dist 4173 > "$RUNNER_TEMP/frontend.log" 2>&1 &
 
+      - name: HTTPS in front of both apps
+        run: |
+          for pair in "4443 4173" "3443 3000"; do
+            set -- $pair
+            nohup node e2e/scripts/tls-proxy.mjs "$1" "$2" "$RUNNER_TEMP/tls-cert.pem" "$RUNNER_TEMP/tls-key.pem" \
+              >> "$RUNNER_TEMP/tls-proxy.log" 2>&1 &
+          done
+
       - name: Wait for both apps
         run: |
           for i in $(seq 1 60); do
-            if curl -fsS "$API_URL/health/ready" > /dev/null && curl -fsS "$FRONTEND_URL/" > /dev/null; then
+            if curl -kfsS "$API_URL/health/ready" > /dev/null && curl -kfsS "$FRONTEND_URL/" > /dev/null; then
               echo "Both apps are up."; exit 0
             fi
             sleep 2
           done
           echo "::error title=Apps did not start::See the backend and frontend logs below."
-          tail -n 50 "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/frontend.log"
+          tail -n 50 "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/frontend.log" "$RUNNER_TEMP/tls-proxy.log"
           exit 1
 
       - name: Playwright browsers (cached)
@@ -191,4 +206,5 @@ jobs:
           path: |
             ${{ runner.temp }}/backend.log
             ${{ runner.temp }}/frontend.log
+            ${{ runner.temp }}/tls-proxy.log
           retention-days: 14

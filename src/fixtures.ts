@@ -114,6 +114,8 @@ async function openPlayer(
     baseURL: config.frontendUrl,
     // The app's offline cache is a production feature; here it would only make runs differ.
     serviceWorkers: 'block',
+    // CI serves both apps over HTTPS with a throwaway self-signed certificate (tls-proxy.mjs).
+    ignoreHTTPSErrors: true,
     storageState,
     recordVideo: { dir: testInfo.outputPath(`video-${label}`), size: device.viewport ?? undefined },
   });

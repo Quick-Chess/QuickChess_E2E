@@ -34,9 +34,22 @@ test("a game between an Android phone and an iPhone, by tapping: Fool's mate", a
 });
 
 test('the lobby, Past games and Insights fit a phone screen', async ({ phones: { iphone } }) => {
-  for (const path of ['/lobby', '/past-games', '/insights', '/docs', '/download']) {
+  for (const [path, heading] of [
+    ['/lobby', 'Lobby'],
+    ['/past-games', 'Past games'],
+    ['/insights', 'Insights'],
+    ['/docs', undefined],
+    ['/download', undefined],
+  ] as const) {
     await iphone.page.goto(path);
-    await expect(iphone.page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(
+      heading
+        ? iphone.page.getByRole('heading', { name: heading, level: 1 })
+        : iphone.page.getByRole('heading', { level: 1 }),
+    ).toBeVisible();
     await expectNoSidewaysScroll(iphone.page);
   }
+  // Logged in all along (not the login form, which also has a heading).
+  await iphone.page.goto('/lobby');
+  await iphone.header.expectLoggedInAs(iphone.name);
 });

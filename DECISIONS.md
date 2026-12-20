@@ -65,3 +65,10 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   frontend (#114) instead of excluded here.
 - **Time:** about 1 minute of tests (41) on 2 workers, plus the builds: within the 8-minute budget
   for pull requests.
+- **HTTPS in CI, like production:** the first CI run showed the iPhone (WebKit) logged out. WebKit
+  never sends the apps' Secure session cookies to plain `http://localhost` (Chromium and Firefox
+  do). Both apps now sit behind a small TLS proxy (`scripts/tls-proxy.mjs`, WebSockets included)
+  with a throwaway self-signed certificate made per run, and the browsers accept it
+  (`ignoreHTTPSErrors`): https and wss, as on chess.quadtekk.in. The phone-screen test now also
+  checks the player is logged in (a logged-out page has a heading too, so it had passed by
+  accident).

@@ -60,6 +60,23 @@ nightly cleanup removes them after 7 days): the first run creates them. Keep the
 | `npm run report`                        | Open the last HTML report                                  |
 | `npx playwright show-trace <trace.zip>` | Open a trace from a CI artifact                            |
 
+## HTTPS, like CI
+
+CI serves both apps over HTTPS (`scripts/tls-proxy.mjs` with a throwaway certificate), because
+WebKit (the iPhone tests) only sends the Secure session cookies over HTTPS. Locally, Chromium and
+Firefox are fine with http. To run exactly like CI:
+
+```bash
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout key.pem -out cert.pem
+node scripts/tls-proxy.mjs 4443 4173 cert.pem key.pem &
+node scripts/tls-proxy.mjs 3443 3000 cert.pem key.pem &
+```
+
+Build the frontend with `NEXT_PUBLIC_BACKEND_URL=https://localhost:3443`, start the backend with
+`CORS_ORIGINS=https://localhost:4443`, and set `FRONTEND_URL=https://localhost:4443` and
+`API_URL=https://localhost:3443` in `.env`.
+
 ## Windows
 
 - If Playwright refuses to start Firefox with "Host system is missing dependencies" although it

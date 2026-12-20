@@ -1,0 +1,47 @@
+/**
+ * "/past-games": your finished games, newest first, and "/past-games/<id>": the replay.
+ *
+ * A finished game is saved in the background, so it can appear a moment after the game ends:
+ * the list is reloaded until the game shows up (expect.toPass), never waited for blindly.
+ */
+import { expect, type Locator, type Page } from '@playwright/test';
+
+export type Outcome = 'Won' | 'Lost' | 'Draw';
+
+export class PastGamesPage {
+  constructor(private readonly page: Page) {}
+
+  row(gameId: string): Locator {
+    return this.page.locator(`a[href="/past-games/${gameId}"]`);
+  }
+
+  /** Opens Past games and waits until `gameId` is listed (it is saved in the background). */
+  async openWith(gameId: string): Promise<Locator> {
+    await expect(async () => {
+      await this.page.goto('/past-games');
+      await expect(this.page.getByRole('heading', { name: 'Past games' })).toBeVisible();
+      await expect(this.row(gameId)).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    return this.row(gameId);
+  }
+
+  async expectGame(
+    gameId: string,
+    { outcome, opponent, reason }: { outcome: Outcome; opponent: string; reason: string },
+  ): Promise<void> {
+    const row = await this.openWith(gameId);
+    await expect(row).toContainText(outcome);
+    await expect(row).toContainText(`vs ${opponent}`);
+    await expect(row).toContainText(reason);
+  }
+
+  /** Opens the replay from the list and checks its moves. */
+  async expectReplay(gameId: string, san: readonly string[]): Promise<void> {
+    await this.row(gameId).click();
+    await expect(this.page).toHaveURL(new RegExp(`/past-games/${gameId}$`));
+    await expect(this.page.getByTestId('board')).toBeVisible();
+    for (const move of san) {
+      await expect(this.page.getByText(move, { exact: true }).first()).toBeVisible();
+    }
+  }
+}

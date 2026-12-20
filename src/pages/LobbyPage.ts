@@ -1,0 +1,38 @@
+/** "/lobby": create a game (choosing a colour) or join one by its id or link. */
+import { expect, type Page } from '@playwright/test';
+import type { Side } from '../config.ts';
+
+const GAME_URL = /\/game\/([A-Za-z0-9]{8})$/;
+
+export class LobbyPage {
+  constructor(private readonly page: Page) {}
+
+  async goto(): Promise<void> {
+    await this.page.goto('/lobby');
+    await this.expectOpen();
+  }
+
+  async expectOpen(): Promise<void> {
+    await expect(this.page.getByRole('heading', { name: 'Lobby' })).toBeVisible();
+  }
+
+  /** Creates a game with yourself as `side`; returns its 8-character id. */
+  async createGame(side: Side): Promise<string> {
+    const label = side === 'white' ? 'White' : 'Black';
+    const option = this.page.getByRole('button', { name: new RegExp(`${label}$`) });
+    await option.click();
+    await expect(option).toHaveAttribute('aria-pressed', 'true');
+    await this.page.getByRole('button', { name: 'Create game' }).click();
+    await expect(this.page).toHaveURL(GAME_URL);
+    const id = GAME_URL.exec(this.page.url())?.[1];
+    if (!id) throw new Error(`No game id in ${this.page.url()}`);
+    return id;
+  }
+
+  /** Joins by typing the id (or a pasted link) into "Join a game". */
+  async join(gameIdOrLink: string): Promise<void> {
+    await this.page.getByLabel('Game ID or link').fill(gameIdOrLink);
+    await this.page.getByRole('button', { name: 'Join game' }).click();
+    await expect(this.page).toHaveURL(GAME_URL);
+  }
+}

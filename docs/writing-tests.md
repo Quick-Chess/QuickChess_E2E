@@ -1,0 +1,50 @@
+# Writing tests
+
+[← README](../README.md)
+
+## The pieces
+
+| File                    | What                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `src/fixtures.ts`       | `test` with two players, `white` (Chromium) and `black` (Firefox), each in its own browser; `startGame(white, black)`.         |
+| `src/pages/*.ts`        | One page object per screen: `LoginPage`, `LobbyPage`, `GamePage`, `PastGamesPage`, `Header`. Their `expect…()` methods assert. |
+| `src/chess.ts`          | Move sequences as squares (`['f2', 'f3']`), e.g. `FOOLS_MATE`.                                                                 |
+| `src/api.ts`            | The backend API, for setup only (accounts, health).                                                                            |
+| `src/config.ts`         | Settings from the environment, checked once.                                                                                   |
+| `tests/global.setup.ts` | Before every run: the API is up; the accounts exist; their sessions are saved.                                                 |
+
+```ts
+import { FOOLS_MATE } from '../src/chess.ts';
+import { startGame, test } from '../src/fixtures.ts';
+
+test('…', async ({ white, black }) => {
+  const gameId = await startGame(white, black); // White creates, Black joins by the link
+  await white.game.play(FOOLS_MATE.moves[0]); // waits for "Your move." first
+  await black.game.resign();
+  await white.game.expectResult('You won', 'Black resigned.');
+  await white.pastGames.expectGame(gameId, {
+    outcome: 'Won',
+    opponent: black.name,
+    reason: 'Black resigned.',
+  });
+});
+```
+
+Players start **logged in** (the saved session). A test of the login form itself uses
+`test.use({ signedIn: false })` and logs in through the form.
+
+## Rules for tests that never flake
+
+- **Act like a player, check what a player sees.** Roles and labels (`getByRole`, `getByLabel`),
+  not CSS classes. The board's squares are `[data-square="e2"]` (react-chessboard).
+- **Never sleep.** No `waitForTimeout` (lint error). Wait for a state: `expect(…).toBeVisible()`,
+  `expect.poll`, `expect(async () => …).toPass()` for things saved in the background
+  (Past games).
+- **Each test plays its own game** and finds it by its id, never "the newest game": tests run in
+  parallel, and several CI runs can use the same accounts at the same time.
+- **Don't log the saved session out.** Logging out ends the session for every test using it; a
+  logout test logs in through the form first (`signedIn: false`).
+- **Assert inside page objects** with `expect…` methods, so tests read like the steps a player
+  takes, and failures point at the screen that broke.
+- **New P0 flow?** Add it here, and the frontend or backend change that needs it gets tested on
+  its own pull request automatically.

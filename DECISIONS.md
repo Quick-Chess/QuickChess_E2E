@@ -47,3 +47,21 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
 - The page object now waits for the server's answer to `POST /auth/logout` and checks it
   succeeded, so the test proves the session really ended, and never races a page load fired in
   the same instant.
+
+## Step 3 — More scenarios, phones and accessibility (GitHub issue #3)
+
+- **Scenarios beyond P0:** game rules, declined draws and rematch, reloads and disconnects, the
+  lobby's game list and links (malformed, unknown, pasted, opened while logged out, a full game),
+  sign-up and its validation, logging in by email, Past games filters. Each plays its own game.
+- **Extra accounts are throwaway** (the user's choice): `e2etmp_…`, signed up by the test that
+  needs it (a third player, the sign-up form) and removed by the test database's nightly cleanup.
+  _Alternative:_ a third permanent account (another secret for the same coverage).
+- **Phones: a Pixel 7 (Chromium) plays an iPhone 15 (WebKit)** (the user's choice), tapping moves,
+  and the screens must fit the phone's width. WebKit is Safari's engine: the closest to an iPhone
+  Playwright can run. Real devices stay a manual check.
+- **Accessibility scans fail on serious and critical problems** (the user's choice) and attach the
+  full result. Soft assertions, so one run reports every screen. The first scan found real
+  problems (low-contrast text, unnamed board pieces, misused ARIA on Insights), fixed in the
+  frontend (#114) instead of excluded here.
+- **Time:** about 1 minute of tests (41) on 2 workers, plus the builds: within the 8-minute budget
+  for pull requests.

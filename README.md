@@ -8,14 +8,22 @@ Two players are two real browsers: **White plays in Chromium, Black in Firefox**
 mocked: accounts, games, the WebSocket moves and Past games all go through the running apps and
 the shared test database.
 
-## What is tested (P0)
+## What is tested
 
-| Test                                         | What it proves                                                                                                                                                                                                                                                                                 |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Fool's mate** (`tests/checkmate.spec.ts`)  | Both players log in through the form (each in their own browser), White creates a game, Black joins by its link, they play 1. f3 e5 2. g4 Qh4#. Both see the result (You won / You lost, Checkmate.), Past games lists it for both (Won / Lost, the opponent), and the replay shows the moves. |
-| Login and logout (`tests/auth.spec.ts`)      | Logging in lands in the lobby; a wrong password is refused with a message; pages that need a login send you to the form; logging out ends the session.                                                                                                                                         |
-| Other endings (`tests/game-endings.spec.ts`) | Resignation; a draw offered and accepted; joining by typing the game id. Each result is checked for both players and in Past games.                                                                                                                                                            |
-| Pages (`tests/pages.spec.ts`)                | Docs, download and "not found" pages; Insights for a logged-in player; the API's readiness check.                                                                                                                                                                                              |
+| Area                                          | Tests                                                                                                                                                                                                                                                                       |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A full game** (`checkmate.spec.ts`)         | Both players log in through the form (each in their own browser), White creates a game, Black joins by its link, they play **Fool's mate** (1. f3 e5 2. g4 Qh4#). Both see the result, Past games lists it for both (Won / Lost, the opponent), the replay shows the moves. |
+| Login and logout (`auth.spec.ts`)             | Logging in lands in the lobby; a wrong password is refused; pages that need a login send you to the form; logging out ends the session on the server.                                                                                                                       |
+| Accounts (`accounts.spec.ts`)                 | Sign-up through the form; passwords that don't match and a taken username are refused; logging in with the email; the session survives a reload.                                                                                                                            |
+| Game endings (`game-endings.spec.ts`)         | Resignation; a draw offered and accepted; joining by typing the game id.                                                                                                                                                                                                    |
+| Game rules (`game-rules.spec.ts`)             | An illegal move does nothing; you can't move on the opponent's turn or move their pieces; "Check!" is announced.                                                                                                                                                            |
+| Draw and rematch (`draw-and-rematch.spec.ts`) | A declined draw lets the game go on; a rematch moves both players to a new game with the colours swapped.                                                                                                                                                                   |
+| Connection (`connection.spec.ts`)             | Reloading mid-game restores the board and the turn; the opponent sees you disconnected, then back.                                                                                                                                                                          |
+| Lobby and links (`lobby-and-links.spec.ts`)   | Your current games (waiting, in progress); a malformed or unknown id; a pasted link; an invite link opened while logged out leads to login, then into the game; a third player is turned away from a full game.                                                             |
+| Past games (`past-games.spec.ts`)             | The Won / Lost / Drawn filters.                                                                                                                                                                                                                                             |
+| Phones (`mobile.spec.ts`)                     | A game between an emulated **Pixel 7** (Chromium) and **iPhone 15** (WebKit) by tapping; the screens fit the phone's width; the game actions sit in a bar at the bottom.                                                                                                    |
+| Accessibility (`accessibility.spec.ts`)       | axe-core (WCAG 2.1 A and AA) on login, sign-up, docs, download, lobby, Past games, Insights, a game, game over and the replay: no serious or critical problems.                                                                                                             |
+| Pages (`pages.spec.ts`)                       | Docs, download and "not found"; Insights; the API's readiness check.                                                                                                                                                                                                        |
 
 ## Where it runs
 
@@ -33,7 +41,7 @@ artifact, and writes a summary on the run's page. Details: [`.github/workflows/e
 
 ```bash
 npm ci
-npm run browsers:install      # Chromium and Firefox
+npm run browsers:install      # Chromium, Firefox and WebKit
 cp .env.example .env          # passwords for two test accounts (see the file)
 npm test                      # the apps must be running: docs/running-locally.md
 npm run report                # the last HTML report

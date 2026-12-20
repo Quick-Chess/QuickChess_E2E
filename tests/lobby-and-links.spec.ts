@@ -1,0 +1,66 @@
+/** The lobby's game list, joining by id or link, and who may join. */
+import { expect, startGame, test } from '../src/fixtures.ts';
+
+test('your current games are listed in the lobby: waiting, then in progress', async ({
+  white,
+  black,
+}) => {
+  await white.lobby.goto();
+  const gameId = await white.lobby.createGame('white');
+
+  await white.lobby.goto();
+  await expect(white.lobby.currentGame(gameId)).toContainText('Waiting for an opponent');
+
+  await black.game.goto(gameId);
+  await white.lobby.goto();
+  await expect(white.lobby.currentGame(gameId)).toContainText(`vs ${black.name}`);
+  await expect(white.lobby.currentGame(gameId)).toContainText('In progress');
+
+  await white.lobby.currentGame(gameId).click();
+  await white.game.expectYourMove();
+});
+
+test('joining with a malformed or an unknown game id shows what is wrong', async ({ white }) => {
+  await white.lobby.goto();
+  await white.lobby.tryJoin('abc');
+  await white.lobby.expectJoinError('Enter an 8-character game ID, or paste the game link.');
+
+  await white.lobby.tryJoin('Zxcvbnmz'); // well-formed, but no such game
+  await white.lobby.expectJoinError('No live game with this ID.');
+});
+
+test('a pasted invite link works in the join box', async ({ white, black }) => {
+  await white.lobby.goto();
+  const gameId = await white.lobby.createGame('white');
+  await black.lobby.goto();
+  await black.lobby.join(white.page.url());
+  await expect(black.page).toHaveURL(new RegExp(`/game/${gameId}$`));
+  await white.game.expectYourMove();
+});
+
+test.describe('An invite link opened while logged out', () => {
+  test('asks to log in, then takes you straight into the game', async ({ white, black }) => {
+    await white.lobby.goto();
+    const gameId = await white.lobby.createGame('white');
+
+    // Black's browser has no session: start from a fresh, logged-out page.
+    await black.page.context().clearCookies();
+    await black.page.goto(`/game/${gameId}`);
+    await expect(black.page.getByText(`You've been invited to game ${gameId}.`)).toBeVisible();
+    await black.login.submit(black.account.username, black.account.password);
+
+    await expect(black.page).toHaveURL(new RegExp(`/game/${gameId}$`));
+    await black.game.expectOpponentToMove('White');
+    await white.game.expectYourMove();
+  });
+});
+
+test('a third player opening a full game is turned away', async ({ white, black, extraPlayer }) => {
+  const gameId = await startGame(white, black);
+  const third = await extraPlayer();
+
+  await third.page.goto(`/game/${gameId}`);
+
+  await third.game.expectError('This game already has two players.');
+  await white.game.expectYourMove(); // the game itself is untouched
+});

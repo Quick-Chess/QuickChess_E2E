@@ -10,8 +10,9 @@ request.
 
 The **end-to-end suite** of QuickChess: Playwright (TypeScript) drives real browsers against the
 real frontend (Next.js static export) and backend (Express + WebSockets), built from source, on
-the **shared test database**. Two players are two browsers: **White in Chromium, Black in
-Firefox**.
+the **shared test database**. Two players are two browsers: **White in Chromium, Black in Firefox**; phone tests pair an
+emulated Pixel 7 (Chromium) with an iPhone 15 (WebKit); every main screen gets an axe-core
+accessibility scan.
 
 - Apps: [QuickChess_Frontend](https://github.com/Quick-Chess/QuickChess_Frontend),
   [QuickChess_Backend](https://github.com/Quick-Chess/QuickChess_Backend). Their pull requests
@@ -33,7 +34,8 @@ Firefox**.
 playwright.config.ts   projects: setup → e2e; retries and reporters for CI
 src/config.ts          settings from the environment (zod); the two accounts
 src/api.ts             backend API for setup only: ensureAccount (login, or sign up once), health
-src/fixtures.ts        test + white/black players (own browsers), startGame()
+src/fixtures.ts        test + white/black players (own browsers), phones, extraPlayer(), startGame()
+src/a11y.ts            expectAccessible (axe-core), expectNoSidewaysScroll
 src/pages/             page objects; expect…() methods assert
 src/chess.ts           move sequences (FOOLS_MATE, OPENING)
 tests/                 global.setup.ts, *.spec.ts

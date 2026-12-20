@@ -66,3 +66,7 @@ nightly cleanup removes them after 7 days): the first run creates them. Keep the
   is installed, set `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`.
 - If Firefox still can't start on your machine, run Black in a second Chromium:
   `BLACK_BROWSER=chromium npm test`. It is still a separate browser; CI always uses Firefox.
+- Likewise for WebKit (the iPhone tests): `IPHONE_BROWSER=chromium` emulates the iPhone in
+  Chromium. CI always uses WebKit.
+- Your local backend's `MAX_LIVE_GAMES` must allow many games at once (CI uses 200): the suite
+  plays several in parallel. Start it with `MAX_LIVE_GAMES=200`.

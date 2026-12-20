@@ -25,6 +25,16 @@ export class PastGamesPage {
     return this.row(gameId);
   }
 
+  /** Shows only Won / Lost / Drawn games (or All again). */
+  async filter(label: 'All' | 'Won' | 'Lost' | 'Drawn'): Promise<void> {
+    const group = this.page.getByRole('group', { name: 'Filter by result' });
+    await group.getByRole('button', { name: label, exact: true }).click();
+    await expect(group.getByRole('button', { name: label, exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  }
+
   async expectGame(
     gameId: string,
     { outcome, opponent, reason }: { outcome: Outcome; opponent: string; reason: string },

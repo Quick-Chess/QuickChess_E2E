@@ -29,10 +29,24 @@ export class LobbyPage {
     return id;
   }
 
-  /** Joins by typing the id (or a pasted link) into "Join a game". */
-  async join(gameIdOrLink: string): Promise<void> {
+  /** Types the id (or a pasted link) into "Join a game" and presses Join. */
+  async tryJoin(gameIdOrLink: string): Promise<void> {
     await this.page.getByLabel('Game ID or link').fill(gameIdOrLink);
     await this.page.getByRole('button', { name: 'Join game' }).click();
+  }
+
+  /** Joins by the id (or a pasted link) and waits for the game. */
+  async join(gameIdOrLink: string): Promise<void> {
+    await this.tryJoin(gameIdOrLink);
     await expect(this.page).toHaveURL(GAME_URL);
+  }
+
+  async expectJoinError(message: string): Promise<void> {
+    await expect(this.page.getByRole('alert').filter({ hasText: message })).toBeVisible();
+  }
+
+  /** The game's row in "Your current games". */
+  currentGame(gameId: string) {
+    return this.page.locator(`a[href="/game/${gameId}"]`);
   }
 }

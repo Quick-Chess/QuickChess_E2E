@@ -8,13 +8,16 @@
 #        of the same site. (WebKit sends the Secure session cookies only over HTTPS.)
 #     3. runs the suite: White in Chromium, Black in Firefox, phones as Pixel 7 (Chromium) and
 #        iPhone 15 (WebKit), accessibility scans (axe-core);
-#     4. uploads the HTML report, traces, videos and the backend log; writes a summary.
+#     4. uploads the report site (scripts/report-site.mjs: a home page plus Playwright's HTML
+#        report with traces and videos) and the app logs; writes a summary.
 #
 #   Who runs it:
 #     - pull requests here (pr-checks.yml: this repository at the PR's commit);
 #     - frontend and backend pull requests (their pr-checks.yml call this file with the PR's
 #       commit for their app, main for the rest);
-#     - every night on main (03:00 IST), and by hand (Actions → End-to-end → Run workflow).
+#     - main: pages.yml (every push, every night at 03:00 IST, by hand) runs it and publishes the
+#       report site to GitHub Pages;
+#     - by hand (Actions → End-to-end → Run workflow) with any commits.
 #
 #   Needs the secrets E2E_WHITE_PASSWORD and E2E_BLACK_PASSWORD (organization secrets, shared
 #   with the three repositories; docs/test-accounts.md). Callers pass them with "secrets: inherit".
@@ -44,8 +47,6 @@ on:
       backend-ref:
         description: QuickChess_Backend commit, branch or tag
         default: main
-  schedule:
-    - cron: '30 21 * * *' # 03:00 IST
 
 permissions:
   contents: read
@@ -99,6 +100,10 @@ jobs:
 
       - name: What is being tested
         run: |
+          for repo in frontend backend e2e; do
+            name=$(echo "$repo" | tr a-z A-Z)
+            echo "${name}_COMMIT=$(git -C "$repo" log -1 --format='%H %s')" >> "$GITHUB_ENV"
+          done
           {
             echo "### Commits under test"
             echo "| Repository | Commit |"
@@ -188,13 +193,20 @@ jobs:
         working-directory: e2e
         run: node scripts/summary.mjs >> "$GITHUB_STEP_SUMMARY"
 
+      # The home page (status, files, failures, slowest tests, commits) over Playwright's report.
+      - name: Build the report site
+        if: ${{ !cancelled() }}
+        working-directory: e2e
+        run: node scripts/report-site.mjs test-results/results.json playwright-report site
+
       - name: Upload the report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}
+          # site/ = the home page + report/; open site/index.html.
           path: |
-            e2e/playwright-report
+            e2e/site
             e2e/test-results
           retention-days: 14
 

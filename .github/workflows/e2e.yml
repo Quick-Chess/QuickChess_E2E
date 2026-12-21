@@ -55,7 +55,8 @@ jobs:
   e2e:
     name: End-to-end (Playwright)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Builds, a browser install that can take over 10 minutes on a slow day (#9), the suite.
+    timeout-minutes: 45
     env:
       CI: true
       FRONTEND_URL: https://localhost:4443
@@ -175,11 +176,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package-lock.json') }}
 
-      # A slow download or apt mirror once took 28 minutes here and the suite never ran (#9): each
-      # attempt gets 5 minutes, two attempts, so a stuck mirror fails fast and clearly.
+      # The system packages come from a mirror that is sometimes slow (11 and 28 minutes seen, #9):
+      # each attempt gets 15 minutes and there are two, so a stuck mirror fails clearly instead of
+      # using up the whole job.
       - name: Install the browsers
         working-directory: e2e
-        timeout-minutes: 12
+        timeout-minutes: 32
         run: |
           if [ "${{ steps.browsers.outputs.cache-hit }}" = "true" ]; then
             install="npx playwright install-deps chromium firefox webkit"
@@ -187,8 +189,8 @@ jobs:
             install="npx playwright install --with-deps chromium firefox webkit"
           fi
           for attempt in 1 2; do
-            if timeout 300 $install; then exit 0; fi
-            echo "::warning title=Browser install::Attempt $attempt failed or took over 5 minutes; trying again."
+            if timeout 900 $install; then exit 0; fi
+            echo "::warning title=Browser install::Attempt $attempt failed or took over 15 minutes; trying again."
           done
           echo "::error title=Browser install::The browsers could not be installed (slow or failing download). Re-run the job."
           exit 1

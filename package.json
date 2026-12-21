@@ -14,7 +14,7 @@
     "test:ui": "playwright test --ui",
     "test:debug": "playwright test --debug",
     "report": "playwright show-report",
-    "browsers:install": "playwright install --with-deps chromium firefox",
+    "browsers:install": "playwright install --with-deps chromium firefox webkit",
     "serve:frontend": "node scripts/serve-frontend.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
@@ -24,6 +24,7 @@
     "check": "npm run typecheck && npm run lint && npm run format:check"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",

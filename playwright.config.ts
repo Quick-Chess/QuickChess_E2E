@@ -37,6 +37,8 @@ export default defineConfig({
   use: {
     baseURL: config.frontendUrl,
     serviceWorkers: 'block',
+    // CI: HTTPS with a throwaway self-signed certificate (scripts/tls-proxy.mjs).
+    ignoreHTTPSErrors: true,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

@@ -23,3 +23,10 @@ export const OPENING = [
   ['e2', 'e4'],
   ['e7', 'e5'],
 ] as const satisfies readonly Move[];
+
+/** 1. e4 f6 2. Qh5+: White's queen checks the black king along h5–e8 (f7 is empty). */
+export const CHECK = [
+  ['e2', 'e4'],
+  ['f7', 'f6'],
+  ['d1', 'h5'],
+] as const satisfies readonly Move[];

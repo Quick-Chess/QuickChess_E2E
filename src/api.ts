@@ -12,6 +12,8 @@ export async function apiContext(): Promise<APIRequestContext> {
   return request.newContext({
     baseURL: config.apiUrl,
     extraHTTPHeaders: { Origin: config.frontendUrl },
+    // CI: HTTPS with a throwaway self-signed certificate (scripts/tls-proxy.mjs).
+    ignoreHTTPSErrors: true,
   });
 }
 

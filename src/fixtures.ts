@@ -1,15 +1,20 @@
 /**
- * The test fixtures: two players, each in their OWN browser, as two real people would be.
+ * The test fixtures: players, each in their OWN browser, as real people would be.
  *
- *   white  Chromium (the project's browser)
- *   black  Firefox (launched once per worker)
+ *   white  Chromium (the project's browser), desktop
+ *   black  Firefox (launched once per worker), desktop
+ *   phones { android, iphone }: an emulated Pixel 7 (Chromium) and iPhone 15 (WebKit, Safari's
+ *          engine), touch screens; Android plays White, iPhone Black
+ *   extraPlayer()  a third player on a throwaway account made for this test (nightly cleanup
+ *          removes it), for "the game is full" and similar
  *
  * Each player gets a fresh browser context, so nothing (cookies, storage) is shared between them.
+ * IPHONE_BROWSER=chromium emulates the iPhone in Chromium where WebKit can't start, likewise.
  * BLACK_BROWSER=chromium|webkit runs Black in another browser instead (still its own browser,
  * not just another context): for machines where Firefox can't start. CI always uses Firefox.
  *
- * By default they start logged in, from the session saved by tests/global.setup.ts; a test that
- * exercises the login form itself uses `test.use({ signedIn: false })`.
+ * By default players start logged in, from the session saved by tests/global.setup.ts; a test
+ * that exercises the login form itself uses `test.use({ signedIn: false })`.
  *
  * Traces: Playwright traces every context made during a test, these included ("trace" in
  * playwright.config.ts: kept when a test fails). Videos are recorded per player and attached when
@@ -18,22 +23,27 @@
 import {
   test as base,
   chromium,
+  devices,
   firefox,
   webkit,
   type Browser,
   type BrowserContext,
+  type BrowserContextOptions,
   type Page,
   type TestInfo,
 } from '@playwright/test';
+import { apiContext, ensureAccount } from './api.ts';
 import { accounts, config, storageStatePath, type Account, type Side } from './config.ts';
 import { GamePage } from './pages/GamePage.ts';
 import { Header } from './pages/Header.ts';
 import { LobbyPage } from './pages/LobbyPage.ts';
 import { LoginPage } from './pages/LoginPage.ts';
 import { PastGamesPage } from './pages/PastGamesPage.ts';
+import { SignupPage } from './pages/SignupPage.ts';
 
 export class Player {
   readonly login: LoginPage;
+  readonly signup: SignupPage;
   readonly lobby: LobbyPage;
   readonly game: GamePage;
   readonly pastGames: PastGamesPage;
@@ -43,10 +53,13 @@ export class Player {
     readonly page: Page,
     readonly account: Account,
     readonly browserName: string,
+    /** A touch screen: moves are tapped, not clicked. */
+    readonly touch = false,
   ) {
     this.login = new LoginPage(page);
+    this.signup = new SignupPage(page);
     this.lobby = new LobbyPage(page);
-    this.game = new GamePage(page);
+    this.game = new GamePage(page, touch);
     this.pastGames = new PastGamesPage(page);
     this.header = new Header(page);
   }
@@ -64,42 +77,81 @@ interface Options {
 interface Fixtures {
   white: Player;
   black: Player;
+  phones: { android: Player; iphone: Player };
+  /** A third player, on a new throwaway account, logged in, in its own Chromium context. */
+  extraPlayer: () => Promise<Player>;
 }
 
 interface WorkerFixtures {
   firefoxBrowser: Browser;
+  webkitBrowser: Browser;
+}
+
+const DESKTOP: BrowserContextOptions = { viewport: { width: 1280, height: 800 } };
+
+/** A device descriptor without its browser type (the browser is chosen separately). */
+function phone(name: 'Pixel 7' | 'iPhone 15'): BrowserContextOptions {
+  const options: BrowserContextOptions & { defaultBrowserType?: string } = { ...devices[name] };
+  delete options.defaultBrowserType;
+  return options;
+}
+
+interface Opened {
+  player: Player;
+  context: BrowserContext;
+  label: string;
 }
 
 async function openPlayer(
   browser: Browser,
-  side: Side,
-  signedIn: boolean,
+  account: Account,
+  label: string,
   testInfo: TestInfo,
-): Promise<{ player: Player; context: BrowserContext }> {
+  { storageState, device = DESKTOP }: { storageState?: string; device?: BrowserContextOptions },
+): Promise<Opened> {
   const context = await browser.newContext({
+    ...device,
     baseURL: config.frontendUrl,
     // The app's offline cache is a production feature; here it would only make runs differ.
     serviceWorkers: 'block',
-    storageState: signedIn ? storageStatePath(side) : undefined,
-    recordVideo: { dir: testInfo.outputPath(`video-${side}`) },
-    viewport: { width: 1280, height: 800 },
+    // CI serves both apps over HTTPS with a throwaway self-signed certificate (tls-proxy.mjs).
+    ignoreHTTPSErrors: true,
+    storageState,
+    recordVideo: { dir: testInfo.outputPath(`video-${label}`), size: device.viewport ?? undefined },
   });
   const page = await context.newPage();
-  return { player: new Player(page, accounts[side], browser.browserType().name()), context };
+  const player = new Player(page, account, browser.browserType().name(), Boolean(device.hasTouch));
+  return { player, context, label };
 }
 
-async function closePlayer(context: BrowserContext, side: Side, testInfo: TestInfo): Promise<void> {
+async function closePlayer({ context, label }: Opened, testInfo: TestInfo): Promise<void> {
   const failed = testInfo.status !== testInfo.expectedStatus;
-  const video = context.pages()[0]?.video();
+  const videos = context.pages().map((page) => page.video());
   await context.close();
-  if (failed) {
-    const videoPath = await video?.path();
-    if (videoPath)
-      await testInfo.attach(`video (${side})`, { path: videoPath, contentType: 'video/webm' });
-  } else {
-    await video?.delete();
+  for (const video of videos) {
+    if (failed) {
+      const path = await video?.path();
+      if (path) await testInfo.attach(`video (${label})`, { path, contentType: 'video/webm' });
+    } else {
+      await video?.delete();
+    }
   }
 }
+
+/** A new account for this test only: e2etmp_… (no "e2e_" prefix, so the cleanup removes it). */
+export function throwawayAccount(): Account {
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const username = `e2etmp_${id}`.slice(0, 30);
+  return {
+    side: 'white',
+    username,
+    email: `${username}@example.test`,
+    password: `Pw-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`,
+  };
+}
+
+const sessionOf = (side: Side, signedIn: boolean) =>
+  signedIn ? storageStatePath(side) : undefined;
 
 export const test = base.extend<Fixtures & Options, WorkerFixtures>({
   signedIn: [true, { option: true }],
@@ -117,16 +169,65 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     { scope: 'worker' },
   ],
 
+  webkitBrowser: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright needs the destructuring form
+    async ({}, use) => {
+      // IPHONE_BROWSER=chromium: for machines where WebKit can't start (CI always uses WebKit).
+      const browser = await (
+        process.env.IPHONE_BROWSER === 'chromium' ? chromium : webkit
+      ).launch();
+      await use(browser);
+      await browser.close();
+    },
+    { scope: 'worker' },
+  ],
+
   white: async ({ browser, signedIn }, use, testInfo) => {
-    const { player, context } = await openPlayer(browser, 'white', signedIn, testInfo);
-    await use(player);
-    await closePlayer(context, 'white', testInfo);
+    const opened = await openPlayer(browser, accounts.white, 'white', testInfo, {
+      storageState: sessionOf('white', signedIn),
+    });
+    await use(opened.player);
+    await closePlayer(opened, testInfo);
   },
 
   black: async ({ firefoxBrowser, signedIn }, use, testInfo) => {
-    const { player, context } = await openPlayer(firefoxBrowser, 'black', signedIn, testInfo);
-    await use(player);
-    await closePlayer(context, 'black', testInfo);
+    const opened = await openPlayer(firefoxBrowser, accounts.black, 'black', testInfo, {
+      storageState: sessionOf('black', signedIn),
+    });
+    await use(opened.player);
+    await closePlayer(opened, testInfo);
+  },
+
+  phones: async ({ browser, webkitBrowser, signedIn }, use, testInfo) => {
+    const android = await openPlayer(browser, accounts.white, 'android', testInfo, {
+      storageState: sessionOf('white', signedIn),
+      device: phone('Pixel 7'),
+    });
+    const iphone = await openPlayer(webkitBrowser, accounts.black, 'iphone', testInfo, {
+      storageState: sessionOf('black', signedIn),
+      device: phone('iPhone 15'),
+    });
+    await use({ android: android.player, iphone: iphone.player });
+    await closePlayer(android, testInfo);
+    await closePlayer(iphone, testInfo);
+  },
+
+  extraPlayer: async ({ browser }, use, testInfo) => {
+    const opened: Opened[] = [];
+    await use(async () => {
+      const account = throwawayAccount();
+      const api = await apiContext();
+      await ensureAccount(api, account);
+      const state = testInfo.outputPath(`session-${account.username}.json`);
+      await api.storageState({ path: state });
+      await api.dispose();
+      const player = await openPlayer(browser, account, `extra-${opened.length + 1}`, testInfo, {
+        storageState: state,
+      });
+      opened.push(player);
+      return player.player;
+    });
+    for (const player of opened) await closePlayer(player, testInfo);
   },
 });
 

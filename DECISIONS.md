@@ -81,3 +81,16 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
 - **Concurrent runs:** two runs may both find an account missing and both sign up; the loser gets
   `USERNAME_TAKEN` and retries the login for up to about 7 s before treating it as a wrong
   password. Covered by `tests/test-accounts.spec.ts` (throwaway accounts, a real race).
+
+## Step 5 — The latest report of main on GitHub Pages (GitHub issue #7)
+
+- **Only main, only the latest run** (the user's choice): every publish replaces the whole site,
+  https://quick-chess.github.io/QuickChess_E2E/. Pull requests attach the same site to their run.
+- **A home page over Playwright's report** (`scripts/report-site.mjs`), in the same design as the
+  frontend's and backend's report sites: status, results per file, failed and flaky tests with
+  their first error lines, the slowest tests, and the three commits under test. Playwright's own
+  report (traces, screenshots, videos) is under `report/`.
+- **`pages.yml` calls `e2e.yml`** rather than `e2e.yml` publishing itself: a reusable workflow
+  that asked for Pages permissions would need them from every caller, so the app repositories'
+  pull request checks would have to grant them. The nightly run moved to `pages.yml`.
+- Published also when tests fail: the site shows what failed (and the run fails).

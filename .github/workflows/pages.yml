@@ -1,0 +1,62 @@
+# Publishes the latest end-to-end results of main to GitHub Pages (#7):
+#   https://quick-chess.github.io/QuickChess_E2E/
+#
+#   index.html   the home page (scripts/report-site.mjs): status, results per file, failed and
+#                flaky tests, the slowest tests, the commits under test
+#   report/      Playwright's HTML report: traces, screenshots and videos of failures
+#
+# Only main, only the latest run: every publish replaces the whole site. Pull requests (here and
+# in the app repositories) attach the same site to their run instead (e2e.yml).
+#
+# Runs on every push to main, every night at 03:00 IST (the apps' main may have changed) and by
+# hand. Published also when tests fail, so the site shows what failed; the run fails too.
+# The suite itself is e2e.yml (reusable, without Pages permissions, so the app repositories'
+# pull request checks that call it need none).
+
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '30 21 * * *' # 03:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: End-to-end
+    uses: ./.github/workflows/e2e.yml
+    secrets: inherit
+
+  publish:
+    name: Publish to GitHub Pages
+    needs: e2e
+    # Also when the tests failed: the site then shows the failures.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Download the report site
+        uses: actions/download-artifact@v5
+        with:
+          pattern: playwright-report-${{ github.run_id }}-*
+          merge-multiple: true
+          path: artifact
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: artifact/site
+      - id: deploy
+        uses: actions/deploy-pages@v4

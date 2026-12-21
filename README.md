@@ -27,15 +27,18 @@ the shared test database.
 
 ## Where it runs
 
-| When                                    | What                                                        | Check name                             |
-| --------------------------------------- | ----------------------------------------------------------- | -------------------------------------- |
-| Pull request here                       | These tests against both apps' `main`                       | `End-to-end / End-to-end (Playwright)` |
-| Pull request in the frontend or backend | The PR's app + the other app's `main` + these tests' `main` | `End-to-end / End-to-end (Playwright)` |
-| Every night, 03:00 IST                  | Everything on `main`                                        | —                                      |
-| By hand                                 | Actions → **End-to-end** → Run workflow (any commits)       | —                                      |
+| When                                                   | What                                                                                                                       | Check name                             |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Pull request here                                      | These tests against both apps' `main`                                                                                      | `End-to-end / End-to-end (Playwright)` |
+| Pull request in the frontend or backend                | The PR's app + the other app's `main` + these tests' `main`                                                                | `End-to-end / End-to-end (Playwright)` |
+| Every push to `main`, every night (03:00 IST), by hand | Everything on `main`, **published to [GitHub Pages](https://quick-chess.github.io/QuickChess_E2E/)** (only the latest run) | `Pages`                                |
+| By hand                                                | Actions → **End-to-end** → Run workflow (any commits)                                                                      | —                                      |
 
-Every run uploads the **HTML report** (with traces, screenshots and videos of failures) as an
-artifact, and writes a summary on the run's page. Details: [`.github/workflows/e2e.yml`](.github/workflows/e2e.yml).
+Every run uploads the **report site** as an artifact: a home page (status, results per file,
+failed and flaky tests with their errors, the slowest tests, the commits under test) over
+Playwright's HTML report with traces, screenshots and videos. The latest run of `main` is always
+at **https://quick-chess.github.io/QuickChess_E2E/**. Details:
+[`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) and [`pages.yml`](.github/workflows/pages.yml).
 
 ## Run it locally
 

@@ -39,8 +39,10 @@ src/a11y.ts            expectAccessible (axe-core), expectNoSidewaysScroll
 src/pages/             page objects; expect…() methods assert
 src/chess.ts           move sequences (FOOLS_MATE, OPENING)
 tests/                 global.setup.ts, *.spec.ts
-scripts/               serve-frontend.mjs (Amplify-like static server), summary.mjs (CI summary)
-.github/workflows/     e2e.yml (reusable: builds both apps, runs, uploads), pr-checks.yml
+scripts/               serve-frontend.mjs (Amplify-like static server), summary.mjs (CI summary),
+                       report-site.mjs (the report home page), tls-proxy.mjs (HTTPS in CI)
+.github/workflows/     e2e.yml (reusable: builds both apps, runs, uploads the report site), pr-checks.yml,
+                       pages.yml (main: runs e2e.yml, publishes the site to GitHub Pages)
 ```
 
 ## Rules

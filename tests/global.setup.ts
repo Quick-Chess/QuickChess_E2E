@@ -25,7 +25,7 @@ for (const side of ['white', 'black'] as const) {
     const account = accounts[side];
     const api = await apiContext();
     const result = await ensureAccount(api, account);
-    expect(['existing', 'created']).toContain(result);
+    expect(['existing', 'created', 'created by another run']).toContain(result);
     setup
       .info()
       .annotations.push({ type: 'account', description: `${account.username}: ${result}` });

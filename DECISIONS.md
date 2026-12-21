@@ -72,3 +72,12 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   (`ignoreHTTPSErrors`): https and wss, as on chess.quadtekk.in. The phone-screen test now also
   checks the player is logged in (a logged-out page has a heading too, so it had passed by
   accident).
+
+## Step 4 — The test accounts are recreated, not kept (GitHub issue #5)
+
+- **Replaces part of step 1:** the test database's nightly cleanup deletes the `e2e_` accounts
+  again after 7 days, like all test data (the user's choice, backend #117). The setup's "log in,
+  else sign up" recreates them on the next run with the same secret passwords.
+- **Concurrent runs:** two runs may both find an account missing and both sign up; the loser gets
+  `USERNAME_TAKEN` and retries the login for up to about 7 s before treating it as a wrong
+  password. Covered by `tests/test-accounts.spec.ts` (throwaway accounts, a real race).

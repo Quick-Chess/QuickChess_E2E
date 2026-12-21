@@ -1,0 +1,193 @@
+# End-to-end tests: the Playwright suite against the real apps, built from source.
+#
+#   One job, "End-to-end (Playwright)":
+#     1. checks out the three repositories at the given commits (default: main);
+#     2. starts the backend (shared test database, a fresh JWT secret per run) on :3000 and the
+#        frontend's static build on :4173, like production (frontend and API on two origins of
+#        the same site);
+#     3. runs the suite: White in Chromium, Black in Firefox;
+#     4. uploads the HTML report, traces, videos and the backend log; writes a summary.
+#
+#   Who runs it:
+#     - pull requests here (pr-checks.yml: this repository at the PR's commit);
+#     - frontend and backend pull requests (their pr-checks.yml call this file with the PR's
+#       commit for their app, main for the rest);
+#     - every night on main (03:00 IST), and by hand (Actions → End-to-end → Run workflow).
+#
+#   Needs the secrets E2E_WHITE_PASSWORD and E2E_BLACK_PASSWORD (organization secrets, shared
+#   with the three repositories; docs/test-accounts.md). Callers pass them with "secrets: inherit".
+
+name: End-to-end
+
+on:
+  workflow_call:
+    inputs:
+      frontend-ref:
+        description: QuickChess_Frontend commit, branch or tag
+        type: string
+        default: main
+      backend-ref:
+        description: QuickChess_Backend commit, branch or tag
+        type: string
+        default: main
+      e2e-ref:
+        description: QuickChess_E2E commit, branch or tag (the tests)
+        type: string
+        default: main
+  workflow_dispatch:
+    inputs:
+      frontend-ref:
+        description: QuickChess_Frontend commit, branch or tag
+        default: main
+      backend-ref:
+        description: QuickChess_Backend commit, branch or tag
+        default: main
+  schedule:
+    - cron: '30 21 * * *' # 03:00 IST
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: End-to-end (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: true
+      FRONTEND_URL: http://localhost:4173
+      API_URL: http://localhost:3000
+      E2E_WHITE_USERNAME: e2e_white
+      E2E_BLACK_USERNAME: e2e_black
+      E2E_WHITE_PASSWORD: ${{ secrets.E2E_WHITE_PASSWORD }}
+      E2E_BLACK_PASSWORD: ${{ secrets.E2E_BLACK_PASSWORD }}
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - name: Test account passwords are set
+        run: |
+          if [ -z "$E2E_WHITE_PASSWORD" ] || [ -z "$E2E_BLACK_PASSWORD" ]; then
+            echo "::error title=E2E secrets missing::E2E_WHITE_PASSWORD and E2E_BLACK_PASSWORD must be set (organization secrets shared with this repository; pull requests from forks get none). See docs/test-accounts.md in QuickChess_E2E."
+            exit 1
+          fi
+
+      - name: Check out the tests
+        uses: actions/checkout@v5
+        with:
+          repository: Quick-Chess/QuickChess_E2E
+          # Here: this run's commit. Called from another repository: the input (main).
+          ref: ${{ github.repository == 'Quick-Chess/QuickChess_E2E' && github.sha || inputs.e2e-ref || 'main' }}
+          path: e2e
+          persist-credentials: false
+
+      - name: Check out the frontend
+        uses: actions/checkout@v5
+        with:
+          repository: Quick-Chess/QuickChess_Frontend
+          ref: ${{ inputs.frontend-ref || 'main' }}
+          path: frontend
+          persist-credentials: false
+
+      - name: Check out the backend
+        uses: actions/checkout@v5
+        with:
+          repository: Quick-Chess/QuickChess_Backend
+          ref: ${{ inputs.backend-ref || 'main' }}
+          path: backend
+          persist-credentials: false
+
+      - name: What is being tested
+        run: |
+          {
+            echo "### Commits under test"
+            echo "| Repository | Commit |"
+            echo "| --- | --- |"
+            for repo in frontend backend e2e; do
+              echo "| $repo | \`$(git -C "$repo" log -1 --format='%h %s')\` |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            e2e/package-lock.json
+            frontend/package-lock.json
+            backend/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci --prefix backend
+          npm ci --prefix frontend
+          npm ci --prefix e2e
+
+      - name: Start the backend (test database)
+        working-directory: backend
+        run: |
+          npm run build
+          export PORT=3000 MAX_LIVE_GAMES=200 USE_TEST_DATABASE=true \
+            CORS_ORIGINS="$FRONTEND_URL" ACCESS_TOKEN_TTL=15m REFRESH_TOKEN_TTL=7d \
+            JWT_SECRET="$(openssl rand -hex 32)"
+          nohup node dist/server.js > "$RUNNER_TEMP/backend.log" 2>&1 &
+
+      - name: Build and serve the frontend
+        run: |
+          NEXT_PUBLIC_BACKEND_URL="$API_URL" npm run build --prefix frontend
+          nohup node e2e/scripts/serve-frontend.mjs frontend/dist 4173 > "$RUNNER_TEMP/frontend.log" 2>&1 &
+
+      - name: Wait for both apps
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS "$API_URL/health/ready" > /dev/null && curl -fsS "$FRONTEND_URL/" > /dev/null; then
+              echo "Both apps are up."; exit 0
+            fi
+            sleep 2
+          done
+          echo "::error title=Apps did not start::See the backend and frontend logs below."
+          tail -n 50 "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/frontend.log"
+          exit 1
+
+      - name: Playwright browsers (cached)
+        id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package-lock.json') }}
+
+      - name: Install the browsers
+        working-directory: e2e
+        run: |
+          if [ "${{ steps.browsers.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium firefox
+          else
+            npx playwright install --with-deps chromium firefox
+          fi
+
+      - name: Run the suite
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Summary
+        if: ${{ !cancelled() }}
+        working-directory: e2e
+        run: node scripts/summary.mjs >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 14
+
+      - name: Upload the app logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/backend.log
+            ${{ runner.temp }}/frontend.log
+          retention-days: 14

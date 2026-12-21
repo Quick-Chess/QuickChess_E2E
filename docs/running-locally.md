@@ -1,0 +1,68 @@
+# Running the suite locally
+
+[← README](../README.md)
+
+The suite needs both apps running. Clone the three repositories side by side:
+
+```
+QuickChess_Backend/   QuickChess_Frontend/   QuickChess_E2E/
+```
+
+## 1. The backend (shared test database)
+
+In `QuickChess_Backend`, with its `.env` set up for the test database (its README):
+
+```bash
+CORS_ORIGINS=http://localhost:4173 npm run dev     # API on http://localhost:3000
+```
+
+`CORS_ORIGINS` must allow the frontend's address below.
+
+## 2. The frontend, built like production
+
+In `QuickChess_Frontend`:
+
+```bash
+NEXT_PUBLIC_BACKEND_URL=http://localhost:3000 npm run build
+```
+
+Then in `QuickChess_E2E`:
+
+```bash
+npm run serve:frontend       # serves ../QuickChess_Frontend/dist on http://localhost:4173
+```
+
+This is what CI does: the frontend and the API on two origins of the same site, like
+`chess.quadtekk.in` and `chess-api.quadtekk.in`.
+
+**Quicker while developing the frontend:** its dev server (`npm run dev`, port 5173) works too:
+set `FRONTEND_URL=http://localhost:5173` in `.env` and start the backend with
+`CORS_ORIGINS=http://localhost:5173`.
+
+## 3. The tests
+
+```bash
+cp .env.example .env    # then fill in the two passwords
+npm test
+```
+
+Use **your own throwaway accounts** locally (any usernames without the `e2e_` prefix, so the
+nightly cleanup removes them after 7 days): the first run creates them. Keep the real `e2e_white` /
+`e2e_black` passwords for CI.
+
+| Command                                 | What                                                       |
+| --------------------------------------- | ---------------------------------------------------------- |
+| `npm test -- tests/checkmate.spec.ts`   | One file                                                   |
+| `npm test -- -g "Fool"`                 | Tests whose title matches                                  |
+| `npm run test:ui`                       | UI mode: watch, pick tests, time-travel through every step |
+| `npm run test:headed`                   | Show the browsers                                          |
+| `npm run test:debug`                    | Step through with the inspector                            |
+| `npm run report`                        | Open the last HTML report                                  |
+| `npx playwright show-trace <trace.zip>` | Open a trace from a CI artifact                            |
+
+## Windows
+
+- If Playwright refuses to start Firefox with "Host system is missing dependencies" although it
+  is installed, set `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`.
+- If Firefox still can't start on your machine, run Black in a second Chromium:
+  `BLACK_BROWSER=chromium npm test`. It is still a separate browser; CI always uses Firefox.

@@ -1,0 +1,192 @@
+# Pull request checks: ONE workflow, one run per change. Every check is a required status check
+# on main (the ruleset lists them by name), so any failure blocks merging.
+#
+#   Ready for review           Fails at once until the pull request has the READY_FOR_REVIEW
+#                              label. Until then NOTHING else runs.
+#   Linked issue               The description closes an issue ("Closes #13").
+#   Issue assigned to PR author   That issue is assigned to the PR author.
+#   Issue status: In Code Review  That issue is "In Code Review" on the board (skipped for forks).
+#   Type check · Lint · Formatting   The suite's own code.
+#   End-to-end                 The suite from this pull request against the frontend and backend
+#                              on main (e2e.yml), White in Chromium, Black in Firefox.
+#
+# Why a failing gate instead of not running at all: GitHub counts a SKIPPED required check as
+# passed. Here the gate fails, so an unlabelled pull request stays blocked.
+#
+# Runs again on new commits, label changes and description edits. Assigning the issue or moving
+# it on the board doesn't start a run: press "Re-run" on the failed issue check afterwards.
+# Logic of the issue checks: .github/scripts/check-linked-issues.cjs (same as the app repos).
+
+name: PR checks
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+
+# A newer commit, label change or description edit cancels the run still going for the same
+# pull request.
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ready:
+    name: Ready for review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the READY_FOR_REVIEW label
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'READY_FOR_REVIEW') }}
+        run: |
+          echo "::error title=Not ready for review::Add the READY_FOR_REVIEW label when this pull request is ready for review. All checks then run, and again on every commit."
+          exit 1
+      - name: Label present
+        run: echo "READY_FOR_REVIEW is on. Running the issue checks and the code checks."
+
+  # The three issue checks are separate jobs, so each is its own line (and required check) on
+  # the pull request. The assignee and status checks need a real linked issue, so they wait for
+  # "Linked issue"; if it fails they are skipped, and that failure alone already blocks merging.
+  linked-issue:
+    name: Linked issue
+    needs: ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: The description closes an existing issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { checkLinkedIssue } = require('./.github/scripts/check-linked-issues.cjs');
+            await checkLinkedIssue({ github, context, core });
+
+  issue-assignee:
+    name: Issue assigned to PR author
+    needs: [ready, linked-issue]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: The PR author is assigned to every closed issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { checkAssignee } = require('./.github/scripts/check-linked-issues.cjs');
+            await checkAssignee({ github, context, core });
+
+  issue-status:
+    name: 'Issue status: In Code Review'
+    needs: [ready, linked-issue]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    env:
+      IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+      HAS_PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Require the PROJECT_TOKEN secret
+        if: ${{ env.IS_FORK != 'true' && env.HAS_PROJECT_TOKEN != 'true' }}
+        run: |
+          echo "::error title=PROJECT_TOKEN missing::Repository secret PROJECT_TOKEN is not set. A maintainer adds it: a fine-grained token with read-only access to the organization's projects."
+          exit 1
+
+      - name: Every closed issue is In Code Review on the board
+        if: ${{ env.IS_FORK != 'true' && env.HAS_PROJECT_TOKEN == 'true' }}
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.PROJECT_TOKEN }}
+          script: |
+            const { checkStatus } = require('./.github/scripts/check-linked-issues.cjs');
+            await checkStatus({
+              github,
+              context,
+              core,
+              board: { owner: 'Quick-Chess', ownerType: 'organization', number: 3, status: 'In Code Review' },
+            });
+
+      # Pull requests from forks get no secrets, so the board can't be read. Only outside
+      # contributors use forks (the team has write access); the code reviewer checks the board.
+      - name: 'Fork: board status not checked automatically'
+        if: ${{ env.IS_FORK == 'true' }}
+        run: echo "::notice title=Board status not checked::Pull request from a fork, which can't read the team board. The code reviewer makes sure the issue is In Code Review."
+
+  # One job per code check: each is its own line on the pull request.
+  typecheck:
+    name: Type check (TypeScript)
+    needs: ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+
+  lint:
+    name: Lint (ESLint)
+    needs: ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  format:
+    name: Formatting (Prettier)
+    needs: ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+
+  # The suite itself, from this pull request, against both apps on main.
+  e2e:
+    name: End-to-end
+    needs: ready
+    uses: ./.github/workflows/e2e.yml
+    secrets: inherit

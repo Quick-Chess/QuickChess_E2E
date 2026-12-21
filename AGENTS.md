@@ -1,0 +1,61 @@
+# AGENTS.md — QuickChess E2E
+
+Context for anyone changing this repository: contributors and AI coding assistants. Read this
+first; it links to the full docs.
+
+**Keep it current:** if a change makes anything here wrong, update this file in the same pull
+request.
+
+## What this is
+
+The **end-to-end suite** of QuickChess: Playwright (TypeScript) drives real browsers against the
+real frontend (Next.js static export) and backend (Express + WebSockets), built from source, on
+the **shared test database**. Two players are two browsers: **White in Chromium, Black in
+Firefox**.
+
+- Apps: [QuickChess_Frontend](https://github.com/Quick-Chess/QuickChess_Frontend),
+  [QuickChess_Backend](https://github.com/Quick-Chess/QuickChess_Backend). Their pull requests
+  run this suite (their `pr-checks.yml` calls `.github/workflows/e2e.yml` here).
+
+## Commands
+
+| Command                                          | What                                                            |
+| ------------------------------------------------ | --------------------------------------------------------------- |
+| `npm ci` · `npm run browsers:install`            | Install; Chromium and Firefox                                   |
+| `npm test`                                       | The suite (apps running: docs/running-locally.md)               |
+| `npm run test:ui` / `test:headed` / `test:debug` | UI mode / visible browsers / inspector                          |
+| `npm run check`                                  | Type check, ESLint, Prettier (what CI checks besides the suite) |
+| `npm run serve:frontend`                         | Serve the frontend's build on :4173 like production             |
+
+## Layout
+
+```
+playwright.config.ts   projects: setup → e2e; retries and reporters for CI
+src/config.ts          settings from the environment (zod); the two accounts
+src/api.ts             backend API for setup only: ensureAccount (login, or sign up once), health
+src/fixtures.ts        test + white/black players (own browsers), startGame()
+src/pages/             page objects; expect…() methods assert
+src/chess.ts           move sequences (FOOLS_MATE, OPENING)
+tests/                 global.setup.ts, *.spec.ts
+scripts/               serve-frontend.mjs (Amplify-like static server), summary.mjs (CI summary)
+.github/workflows/     e2e.yml (reusable: builds both apps, runs, uploads), pr-checks.yml
+```
+
+## Rules
+
+- Tests act and assert like a player: roles and labels, the visible text. No sleeps
+  (`waitForTimeout` is a lint error); wait for states. Details: docs/writing-tests.md.
+- Each test plays **its own game** and finds it by id: tests run in parallel and several CI runs
+  share the two accounts.
+- Never log out the saved session; a logout test logs in through the form (`signedIn: false`).
+- The API is for setup only, never to fake a player's action.
+- Secrets: never commit `.env`. The accounts' passwords are organization secrets
+  (docs/test-accounts.md). The test database is public: fake data only.
+- Comments and docs in plain English explaining why; record design choices in DECISIONS.md.
+
+## Workflow
+
+Same as the app repositories: an issue (type + module labels), a branch
+`<type>/<issue>-<name>`, a pull request that says `Closes #N` with the `READY_FOR_REVIEW` label,
+the issue assigned to you and **In Code Review** on the [board](https://github.com/orgs/Quick-Chess/projects/3).
+A reviewer approves; the author squash-merges. See CONTRIBUTING.md.

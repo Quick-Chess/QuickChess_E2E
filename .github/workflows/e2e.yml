@@ -139,9 +139,13 @@ jobs:
         working-directory: backend
         run: |
           npm run build
+          # BETTER_AUTH_*: required once the backend uses better-auth (Quick-Chess/QuickChess_Backend#130,
+          # issue #12). BETTER_AUTH_URL is the backend as the browser sees it (through the HTTPS proxy).
+          # Older backends ignore settings they don't know.
           export PORT=3000 MAX_LIVE_GAMES=200 USE_TEST_DATABASE=true \
             CORS_ORIGINS="$FRONTEND_URL" ACCESS_TOKEN_TTL=15m REFRESH_TOKEN_TTL=7d \
-            JWT_SECRET="$(openssl rand -hex 32)"
+            JWT_SECRET="$(openssl rand -hex 32)" \
+            BETTER_AUTH_SECRET="$(openssl rand -hex 32)" BETTER_AUTH_URL="$API_URL"
           nohup node dist/server.js > "$RUNNER_TEMP/backend.log" 2>&1 &
 
       - name: Build and serve the frontend

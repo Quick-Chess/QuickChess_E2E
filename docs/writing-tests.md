@@ -10,6 +10,8 @@
 | `src/a11y.ts`           | `expectAccessible(page, testInfo, name)`: axe-core, fails (softly) on serious/critical problems and attaches the full result; `expectNoSidewaysScroll(page)`.                                                                                                                                                |
 | `src/pages/*.ts`        | One page object per screen: `LoginPage`, `SignupPage`, `LobbyPage`, `GamePage`, `PastGamesPage`, `Header`. Their `expect…()` methods assert.                                                                                                                                                                 |
 | `src/chess.ts`          | Move sequences as squares (`['f2', 'f3']`), e.g. `FOOLS_MATE`.                                                                                                                                                                                                                                               |
+| `src/api-client.ts`     | The API suite's client: `signUpPlayer()` (a throwaway account with its session), `createGame`, `getJson`, `body`, `expectError(response, status, code)`, and `GameSocket` (connect / `join`, `send`, `move`, `next(type, where)`, `nextState`, `nextError`, `closed`).                                       |
+| `src/api-fixtures.ts`   | The API suite's `test`: `newPlayer()`, `openSocket()`, `game()` (two new players, an active game, both connected). Everything is closed after the test.                                                                                                                                                      |
 | `src/api.ts`            | The backend API, for setup only (accounts, health).                                                                                                                                                                                                                                                          |
 | `src/config.ts`         | Settings from the environment, checked once.                                                                                                                                                                                                                                                                 |
 | `tests/global.setup.ts` | Before every run: the API is up; the accounts exist; their sessions are saved.                                                                                                                                                                                                                               |
@@ -35,6 +37,11 @@ Players start **logged in** (the saved session). A test of the login form itself
 `test.use({ signedIn: false })` and logs in through the form.
 
 ## Rules for tests that never flake
+
+- **API tests** (`tests/api/*.api.spec.ts`): use `newPlayer()` / `game()`, never the shared
+  `e2e_` accounts. Wait for messages with `GameSocket.next…`, which only looks at messages after the
+  last one it returned, so an older state never satisfies a newer wait. Saved games appear in the
+  background: `expect.poll` them.
 
 - **Act like a player, check what a player sees.** Roles and labels (`getByRole`, `getByLabel`),
   not CSS classes. The board's squares are `[data-square="e2"]` (react-chessboard).

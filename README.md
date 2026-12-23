@@ -25,6 +25,22 @@ the shared test database.
 | Accessibility (`accessibility.spec.ts`)       | axe-core (WCAG 2.1 A and AA) on login, sign-up, docs, download, lobby, Past games, Insights, a game, game over and the replay: no serious or critical problems.                                                                                                             |
 | Pages (`pages.spec.ts`)                       | Docs, download and "not found"; Insights; the API's readiness check.                                                                                                                                                                                                        |
 
+### The API suite (`tests/api/`, project `api`)
+
+The backend tested directly, without a browser: HTTP requests and the game WebSocket, as the apps
+use them. Every test signs up its own throwaway accounts. It runs in the same job as the browser
+suite, so it is part of the same check.
+
+| File                            | What is tested                                                                                                                                                                                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `health-and-errors.api.spec.ts` | `/health`, `/health/ready`, `/app/version`; an unknown route; bad JSON; a body over 100 kB; the CSRF origin check                                                                                                                                                                          |
+| `auth.api.spec.ts`              | Sign-up and each refusal (missing fields, short password, bad email, taken username or email); login by username and email; wrong password, unknown login; 401 without a session; logout                                                                                                   |
+| `games.api.spec.ts`             | Create (each colour, the default, a bad colour); view (public, unknown, malformed); join (the empty seat, your own game, full, unknown); cancel (stranger, joined game, then gone); `/me/games`                                                                                            |
+| `websocket.api.spec.ts`         | Refused connections (no session 4401, unknown game 4404, not a player 4403, foreign origin); the opening messages; moves and their refusals; Fool's mate; resignation; draws; rematch (declined, accepted: new game, colours swapped, closed with 4000); presence; logout closes with 4409 |
+| `past-games.api.spec.ts`        | A saved game for both players (outcome, opponent, reason, moves), the stats, the replay; result filters and pages, bad parameters; a stranger's 404                                                                                                                                        |
+| `insights.api.spec.ts`          | Needs a session; the summary's shape (no names in it); trends per range, bad range or offset                                                                                                                                                                                               |
+| `bots.api.spec.ts`              | `GET /bots`; `POST /games/bot` refusals (no session, bad body, a second game); a game lost to the fake engine, then history and stats by opponent; takebacks. Skipped on a backend without bot games                                                                                       |
+
 ## Where it runs
 
 | When                                                   | What                                                                                                                       | Check name                             |
@@ -47,6 +63,7 @@ npm ci
 npm run browsers:install      # Chromium, Firefox and WebKit
 cp .env.example .env          # passwords for two test accounts (see the file)
 npm test                      # the apps must be running: docs/running-locally.md
+npx playwright test --project=api   # only the API suite (no browsers needed)
 npm run report                # the last HTML report
 ```
 

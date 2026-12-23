@@ -10,6 +10,12 @@ if (existsSync('.env')) process.loadEnvFile('.env');
 const schema = z.object({
   FRONTEND_URL: z.url().default('http://localhost:4173'),
   API_URL: z.url().default('http://localhost:3000'),
+  /**
+   * Where the API suite opens WebSockets (default: API_URL with ws/wss). CI connects to the
+   * backend directly (ws://localhost:3000): Node's WebSocket can't skip the throwaway
+   * certificate's check the way the browsers do.
+   */
+  WS_URL: z.url().optional(),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -20,6 +26,7 @@ if (!parsed.success) {
 export const config = {
   frontendUrl: parsed.data.FRONTEND_URL.replace(/\/$/, ''),
   apiUrl: parsed.data.API_URL.replace(/\/$/, ''),
+  wsUrl: (parsed.data.WS_URL ?? parsed.data.API_URL.replace(/^http/, 'ws')).replace(/\/$/, ''),
 } as const;
 
 export type Side = 'white' | 'black';

@@ -7,6 +7,9 @@
  *          first run) and their sessions are saved for the tests.
  *   e2e    every *.spec.ts, after setup. White plays in Chromium, Black in Firefox
  *          (src/fixtures.ts).
+ *   api    tests/api/*.api.spec.ts: the HTTP API and the WebSocket protocol, no browser
+ *          (src/api-fixtures.ts). Every test signs up its own throwaway accounts.
+ *          Alone: npx playwright test --project=api
  */
 import { defineConfig, devices } from '@playwright/test';
 import { config } from './src/config.ts';
@@ -51,7 +54,13 @@ export default defineConfig({
     {
       name: 'e2e',
       dependencies: ['setup'],
+      testIgnore: /tests[\\/]api[\\/]/,
       use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'api',
+      testMatch: /tests[\\/]api[\\/].*\.api\.spec\.ts$/,
+      timeout: 30_000,
     },
   ],
 });

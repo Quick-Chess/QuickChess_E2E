@@ -45,15 +45,20 @@ export class PastGamesPage {
     await expect(row).toContainText(reason);
   }
 
-  /** "Your record" above the list: games, won, lost, drawn (hidden before the first game). */
+  /**
+   * "Your record" against people, above the list: games, won, lost, drawn (hidden before the first
+   * game). The frontend now shows two cards, vs people and vs computer (frontend #61); until that
+   * is on its `main`, the single record is found too (#28).
+   */
   get record(): Locator {
-    return this.page.locator('[aria-label="Your record"]');
+    return this.page.locator('[aria-label="Your record vs people"], [aria-label="Your record"]');
   }
 
   /** Reloads Past games until "Your record" shows these numbers (games are saved in the background). */
   async expectRecord(record: { games: number; won: number; lost: number; drawn: number }) {
     const text = new RegExp(
-      `^${record.games}\\s*Games\\s*${record.won}\\s*Won\\s*${record.lost}\\s*Lost\\s*${record.drawn}\\s*Drawn$`,
+      // The card starts with its title, "vs people".
+      `^(?:vs people\\s*)?${record.games}\\s*Games\\s*${record.won}\\s*Won\\s*${record.lost}\\s*Lost\\s*${record.drawn}\\s*Drawn$`,
     );
     await expect(async () => {
       await this.page.goto('/past-games');

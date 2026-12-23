@@ -211,8 +211,12 @@ test('presence: the opponent leaving and coming back is announced, with the time
   back.close();
 });
 
-test('logging out closes your game connections with 4409', async ({ game }) => {
-  const { white, ws } = await game();
+test('after logging out, a new game connection is refused', async ({ game }) => {
+  // Only connecting checks the session: a connection already in the game may finish it (backend
+  // #163), so the open one isn't checked here, only a new one.
+  const { gameId, white } = await game();
+  const cookie = await white.cookie();
   expect((await white.http.post('/auth/logout')).status()).toBe(204);
-  expect((await ws.white.closed).code).toBe(CLOSE.TOKEN_EXPIRED);
+  const again = await GameSocket.connect(gameId, { cookie });
+  expect([CLOSE.AUTH_FAILED, CLOSE.TOKEN_EXPIRED]).toContain((await again.closed).code);
 });

@@ -138,6 +138,14 @@ jobs:
           # Bot games with the fake engine (API suite, tests/api/bots.api.spec.ts): as Black it
           # answers 1. f3 with e5 and 2. g4 with Qh4#. A backend without bot games ignores these.
           export BOT_GAMES_ENABLED=true BOT_ENGINE=fake BOT_FAKE_LINE=e7e5,d8h4
+          # ADMIN_*: the default admin the backend creates at startup if missing, required since
+          # Quick-Chess/QuickChess_Backend#133 (issue #30). Generated here, not secrets: no test signs in
+          # as an admin, and a reusable workflow only sees the caller's secrets anyway. The first run
+          # after the test database's nightly cleanup creates e2e_admin; later runs find it and change
+          # nothing (its password included). Not "admin", so a developer's local default admin on the
+          # same database is never taken over.
+          export ADMIN_USERNAME=e2e_admin ADMIN_EMAIL=e2e-admin@example.com \
+            ADMIN_PASSWORD="$(openssl rand -hex 16)"
           export PORT=3000 MAX_LIVE_GAMES=200 USE_TEST_DATABASE=true \
             CORS_ORIGINS="$FRONTEND_URL" ACCESS_TOKEN_TTL=15m REFRESH_TOKEN_TTL=7d \
             JWT_SECRET="$(openssl rand -hex 32)" \

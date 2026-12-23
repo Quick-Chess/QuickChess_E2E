@@ -30,10 +30,6 @@ test('leaving a game nobody joined: "Stay and wait" keeps it, "Cancel game and l
 });
 
 test('"Cancel game and leave" goes on to where you were going (the lobby)', async ({ white }) => {
-  test.fixme(
-    true,
-    'Known bug, Quick-Chess/QuickChess_Frontend#142: a race between the 4000 close and the cancel answer leaves the page there, on some runs only. Remove this line once it is fixed.',
-  );
   await white.lobby.goto();
   await white.lobby.createGame('white');
   await white.game.expectWaitingForOpponent();

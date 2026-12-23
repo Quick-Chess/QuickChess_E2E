@@ -39,3 +39,15 @@ test('a rematch: both players move to a new game with the colours swapped', asyn
   await black.game.play(OPENING[0]);
   await white.game.expectYourMove();
 });
+
+test('a declined rematch: the offerer is told, and can offer again', async ({ white, black }) => {
+  await startGame(white, black);
+  await white.game.play(OPENING[0]);
+  await black.game.resign();
+  await white.game.expectResult('You won', 'Black resigned.');
+  await white.game.offerRematch();
+  await black.game.declineRematch();
+  await expect(white.page.getByText('Your opponent declined the rematch.')).toBeVisible();
+  await expect(white.game.gameOver.getByRole('button', { name: /Rematch/ })).toBeEnabled();
+  await expect(black.page.getByText('Your opponent wants a rematch.')).toBeHidden();
+});

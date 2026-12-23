@@ -16,9 +16,9 @@ export class LobbyPage {
     await expect(this.page.getByRole('heading', { name: 'Lobby' })).toBeVisible();
   }
 
-  /** Creates a game with yourself as `side`; returns its 8-character id. */
-  async createGame(side: Side): Promise<string> {
-    const label = side === 'white' ? 'White' : 'Black';
+  /** Creates a game with yourself as `side` (or a random colour); returns its 8-character id. */
+  async createGame(side: Side | 'random'): Promise<string> {
+    const label = { white: 'White', black: 'Black', random: 'Random' }[side];
     const option = this.page.getByRole('button', { name: new RegExp(`${label}$`) });
     await option.click();
     await expect(option).toHaveAttribute('aria-pressed', 'true');

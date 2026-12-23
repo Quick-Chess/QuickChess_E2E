@@ -9,6 +9,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { Move, Square } from '../chess.ts';
 
+export type PromotionChoice = 'Queen' | 'Rook' | 'Bishop' | 'Knight';
+
 const YOUR_MOVE = /^(Your move\.|Check! Your king is attacked\. Your move\.)$/;
 const GAME_URL = /\/game\/([A-Za-z0-9]{8})$/;
 
@@ -84,6 +86,26 @@ export class GamePage {
     await expect(this.piece(from)).toHaveCount(0);
   }
 
+  /**
+   * Moves a pawn to the last rank and picks the piece it becomes in the "Promote to" chooser.
+   */
+  async promote([from, to]: Move, piece: PromotionChoice): Promise<void> {
+    await this.expectYourMove();
+    await this.press(this.square(from));
+    await this.press(this.square(to));
+    await expect(this.promotionChooser).toBeVisible();
+    await this.press(this.promotionChooser.getByRole('button', { name: piece, exact: true }));
+    await expect(this.promotionChooser).toBeHidden();
+    await expect(this.piece(from)).toHaveCount(0);
+  }
+
+  /** The "Promote to" chooser over the board. */
+  get promotionChooser(): Locator {
+    return this.board
+      .locator('div', { has: this.page.getByText('Promote to', { exact: true }) })
+      .last();
+  }
+
   /** Tries a move without expecting it to work (illegal moves, the wrong turn). */
   async attempt([from, to]: Move): Promise<void> {
     await this.press(this.square(from));
@@ -136,6 +158,28 @@ export class GamePage {
   async offerRematch(): Promise<void> {
     await this.press(this.gameOver.getByRole('button', { name: /Rematch/ }));
     await expect(this.status('Rematch offered. Waiting for your opponent…')).toBeVisible();
+  }
+
+  async declineRematch(): Promise<void> {
+    await expect(this.status('Your opponent wants a rematch.')).toBeVisible();
+    await this.press(this.gameOver.getByRole('button', { name: 'Decline' }));
+  }
+
+  /**
+   * Leaving the page asks first: "Leave the game?" (in progress) or "Leave and cancel this
+   * game?" (nobody joined yet). Returns that dialog.
+   */
+  leaveDialog(kind: 'active' | 'waiting'): Locator {
+    return this.page.getByRole('alertdialog', {
+      name: kind === 'active' ? 'Leave the game?' : 'Leave and cancel this game?',
+    });
+  }
+
+  /** The 60-second rule before White's first move: "Make your first move within 57 s, …". */
+  firstMoveNotice(): Locator {
+    return this.page.getByText(
+      /(Make your first move|White must make their first move) within \d+ s/,
+    );
   }
 
   async acceptRematch(): Promise<void> {

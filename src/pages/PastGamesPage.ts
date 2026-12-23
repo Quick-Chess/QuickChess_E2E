@@ -45,6 +45,34 @@ export class PastGamesPage {
     await expect(row).toContainText(reason);
   }
 
+  /** "Your record" above the list: games, won, lost, drawn (hidden before the first game). */
+  get record(): Locator {
+    return this.page.locator('[aria-label="Your record"]');
+  }
+
+  /** Reloads Past games until "Your record" shows these numbers (games are saved in the background). */
+  async expectRecord(record: { games: number; won: number; lost: number; drawn: number }) {
+    const text = new RegExp(
+      `^${record.games}\\s*Games\\s*${record.won}\\s*Won\\s*${record.lost}\\s*Lost\\s*${record.drawn}\\s*Drawn$`,
+    );
+    await expect(async () => {
+      await this.page.goto('/past-games');
+      await expect(this.record).toHaveText(text, { timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+  }
+
+  /** The replay's step buttons (First position, Previous move, Next move, Last position). */
+  step(name: 'First position' | 'Previous move' | 'Next move' | 'Last position'): Locator {
+    return this.page.getByRole('button', { name, exact: true });
+  }
+
+  /** A move in the replay's move list, by number (1 = White's first). */
+  replayMove(ply: number): Locator {
+    return this.page.getByRole('list', { name: 'Moves' }).getByRole('button', {
+      name: new RegExp(`^Move ${ply}: `),
+    });
+  }
+
   /** Opens the replay from the list and checks its moves. */
   async expectReplay(gameId: string, san: readonly string[]): Promise<void> {
     await this.row(gameId).click();

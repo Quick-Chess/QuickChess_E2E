@@ -7,8 +7,8 @@ Every run plays with **its own two accounts**, made for that run on the shared t
 
 | Account           | Plays            | Made by                                                                      |
 | ----------------- | ---------------- | ---------------------------------------------------------------------------- |
-| `e2etmp_white_…`  | White (Chromium) | the setup (`tests/global.setup.ts`), once per run                            |
-| `e2etmp_black_…`  | Black (Firefox)  | the setup, once per run                                                      |
+| `e2etmp_w_…`      | White (Chromium) | the setup (`tests/global.setup.ts`), once per run                            |
+| `e2etmp_b_…`      | Black (Firefox)  | the setup, once per run                                                      |
 | `e2etmp_…` (more) | anyone else      | the test that needs them (`extraPlayer()`, `signedIn: false`, sign-up tests) |
 
 - **Why per run:** one device per account (backend PR #163). A sign-in ends the account's other

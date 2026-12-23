@@ -11,16 +11,27 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Account, Side } from './config.ts';
 
-/** A new account (not signed up yet). `tag` goes in the username, e.g. "white" for the logs. */
-export function throwawayAccount(side: Side = 'white', tag = ''): Account {
+/** A new account (not signed up yet), e2etmp_<14 random characters>. */
+export function throwawayAccount(side: Side = 'white'): Account {
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  const username = `e2etmp_${tag ? `${tag}_` : ''}${id}`.slice(0, 30);
+  const username = `e2etmp_${id}`.slice(0, 30);
   return {
     side,
     username,
     email: `${username}@example.test`,
     password: `Pw-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`,
   };
+}
+
+/**
+ * This run's White or Black: e2etmp_w_… / e2etmp_b_…, 15 characters, an everyday username
+ * length. The pages are checked for fit on phones with these names; the longest names (30) are
+ * frontend #146.
+ */
+export function runAccountFor(side: Side): Account {
+  const id = Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+  const username = `e2etmp_${side[0]}_${id}`;
+  return { ...throwawayAccount(side), username, email: `${username}@example.test` };
 }
 
 const accountPath = (side: Side) => `.auth/${side}.account.json`;

@@ -98,7 +98,7 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
 
 ## Step 6 — A new pair of accounts per run (GitHub issue #22)
 
-- **Every run signs up its own White and Black** (`e2etmp_white_…`, `e2etmp_black_…`) instead of
+- **Every run signs up its own White and Black** (`e2etmp_w_…`, `e2etmp_b_…`, 15 characters: an everyday username length; the longest names on phones are frontend #146) instead of
   the two permanent accounts of Step 1 and Step 4. Backend PR #163 made it one device per
   account: a sign-in ends the account's other sessions. Runs of the three repositories overlap on
   the shared test database, and each run's setup signed in `e2e_white` / `e2e_black`, signing

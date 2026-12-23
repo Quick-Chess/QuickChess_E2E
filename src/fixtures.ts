@@ -13,11 +13,11 @@
  * BLACK_BROWSER=chromium|webkit runs Black in another browser instead (still its own browser,
  * not just another context): for machines where Firefox can't start. CI always uses Firefox.
  *
- * By default players start logged in, from the session saved by tests/global.setup.ts; a test
- * that exercises the login form itself uses `test.use({ signedIn: false })`. Then each player is
- * on a new throwaway account (made for this test, not signed in): one device per account
- * (backend PR #163), so signing in to a shared test account would sign out the saved session
- * every other test is using.
+ * By default White and Black are this run's two accounts, logged in from the sessions saved by
+ * tests/global.setup.ts (src/accounts.ts). A test that exercises the login form itself uses
+ * `test.use({ signedIn: false })`: then each player is on a new throwaway account of its own,
+ * logged out. One device per account (backend PR #163): signing in to the run's accounts would
+ * sign out the saved session every other test of the run is using.
  *
  * Traces: Playwright traces every context made during a test, these included ("trace" in
  * playwright.config.ts: kept when a test fails). Videos are recorded per player and attached when
@@ -35,9 +35,10 @@ import {
   type Page,
   type TestInfo,
 } from '@playwright/test';
-import { apiContext, ensureAccount } from './api.ts';
+import { runAccount, throwawayAccount } from './accounts.ts';
+import { apiContext, signUpAccount } from './api.ts';
 import type { Move } from './chess.ts';
-import { accounts, config, storageStatePath, type Account, type Side } from './config.ts';
+import { config, storageStatePath, type Account, type Side } from './config.ts';
 import { GamePage } from './pages/GamePage.ts';
 import { Header } from './pages/Header.ts';
 import { LobbyPage } from './pages/LobbyPage.ts';
@@ -75,7 +76,7 @@ export class Player {
 
 interface Options {
   /**
-   * Start logged in on the shared test accounts (default), or logged out on new throwaway
+   * Start logged in on this run's accounts (default), or logged out on new throwaway
    * accounts, for tests that sign in themselves.
    */
   signedIn: boolean;
@@ -145,31 +146,21 @@ async function closePlayer({ context, label }: Opened, testInfo: TestInfo): Prom
   }
 }
 
-/** A new account for this test only, e2etmp_…; the nightly cleanup deletes it after 7 days, like every account. */
-export function throwawayAccount(): Account {
-  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  const username = `e2etmp_${id}`.slice(0, 30);
-  return {
-    side: 'white',
-    username,
-    email: `${username}@example.test`,
-    password: `Pw-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`,
-  };
-}
+export { throwawayAccount } from './accounts.ts';
 
 const sessionOf = (side: Side, signedIn: boolean) =>
   signedIn ? storageStatePath(side) : undefined;
 
 /**
- * The account a player uses: the shared test account (signed in by the setup), or for a test
+ * The account a player uses: this run's account (signed in by the setup), or for a test
  * that signs in itself a new throwaway account. It exists (signed up here) but the session the
  * sign-up made is dropped, so the player starts logged out.
  */
 async function accountFor(side: Side, signedIn: boolean): Promise<Account> {
-  if (signedIn) return accounts[side];
-  const account = { ...throwawayAccount(), side };
+  if (signedIn) return runAccount(side);
+  const account = throwawayAccount(side);
   const api = await apiContext();
-  await ensureAccount(api, account);
+  await signUpAccount(api, account);
   await api.dispose();
   return account;
 }
@@ -257,7 +248,7 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     await use(async () => {
       const account = throwawayAccount();
       const api = await apiContext();
-      await ensureAccount(api, account);
+      await signUpAccount(api, account);
       const state = testInfo.outputPath(`session-${account.username}.json`);
       await api.storageState({ path: state });
       await api.dispose();

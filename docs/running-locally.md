@@ -42,13 +42,11 @@ set `FRONTEND_URL=http://localhost:5173` in `.env` and start the backend with
 ## 3. The tests
 
 ```bash
-cp .env.example .env    # then fill in the two passwords
+cp .env.example .env    # only if the apps run elsewhere than the defaults
 npm test
 ```
 
-Use **your own throwaway accounts** locally (any usernames other than `e2e_white` / `e2e_black`;
-the nightly cleanup deletes every account after 7 days): the first run creates them. Keep the real `e2e_white` /
-`e2e_black` passwords for CI.
+No accounts to set up: every run signs up its own two players (docs/test-accounts.md).
 
 | Command                                 | What                                                       |
 | --------------------------------------- | ---------------------------------------------------------- |

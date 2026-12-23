@@ -60,7 +60,7 @@ npm run report                # the last HTML report
 ## Docs
 
 - [Running locally](docs/running-locally.md): starting the apps, Windows notes, debugging.
-- [Test accounts](docs/test-accounts.md): the two test accounts (recreated automatically) and their secrets.
+- [Test accounts](docs/test-accounts.md): every run signs up its own two accounts; no secrets.
 - [Writing tests](docs/writing-tests.md): fixtures, page objects, rules for stable tests.
 - [AGENTS.md](AGENTS.md): the repository in one page, for contributors and AI assistants.
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [DECISIONS.md](DECISIONS.md).

@@ -7,6 +7,9 @@
  *          engine), touch screens; Android plays White, iPhone Black
  *   extraPlayer()  a third player on a throwaway account made for this test (nightly cleanup
  *          removes it), for "the game is full" and similar
+ *   secondDevice(player)  the same account on another device (an emulated Pixel 7, Chromium),
+ *          logged out: for one device per account (backend #163). Use it with
+ *          `signedIn: false`: logging in there signs the first device out.
  *
  * Each player gets a fresh browser context, so nothing (cookies, storage) is shared between them.
  * IPHONE_BROWSER=chromium emulates the iPhone in Chromium where WebKit can't start, likewise.
@@ -88,6 +91,8 @@ interface Fixtures {
   phones: { android: Player; iphone: Player };
   /** A third player, on a new throwaway account, logged in, in its own Chromium context. */
   extraPlayer: () => Promise<Player>;
+  /** `player`'s account on another device (a phone), logged out. */
+  secondDevice: (player: Player) => Promise<Player>;
 }
 
 interface WorkerFixtures {
@@ -259,6 +264,22 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
       return player.player;
     });
     for (const player of opened) await closePlayer(player, testInfo);
+  },
+
+  secondDevice: async ({ browser }, use, testInfo) => {
+    const opened: Opened[] = [];
+    await use(async (player) => {
+      const device = await openPlayer(
+        browser,
+        player.account,
+        `second-device-${opened.length + 1}`,
+        testInfo,
+        { device: phone('Pixel 7') },
+      );
+      opened.push(device);
+      return device.player;
+    });
+    for (const device of opened) await closePlayer(device, testInfo);
   },
 });
 

@@ -8,6 +8,12 @@ Two players are two real browsers: **White plays in Chromium, Black in Firefox**
 mocked: accounts, games, the WebSocket moves and Past games all go through the running apps and
 the shared test database.
 
+|                                | URL                                                                                                                           |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| 🧪 **Latest end-to-end run**   | https://quick-chess.github.io/QuickChess_E2E/                                                                                 |
+| 🧪 **Unit tests and coverage** | [Backend](https://quick-chess.github.io/QuickChess_Backend/) · [Frontend](https://quick-chess.github.io/QuickChess_Frontend/) |
+| 🎮 **Play**                    | https://chess.quadtekk.in                                                                                                     |
+
 ## What is tested
 
 | Area                                              | Tests                                                                                                                                                                                                                                                                       |

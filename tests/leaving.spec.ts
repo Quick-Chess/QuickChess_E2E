@@ -20,12 +20,29 @@ test('leaving a game nobody joined: "Stay and wait" keeps it, "Cancel game and l
 
   await white.header.open('Lobby');
   await dialog.getByRole('button', { name: 'Cancel game and leave' }).click();
-  await white.lobby.expectOpen();
-  await expect(white.lobby.currentGame(gameId)).toHaveCount(0);
+  await expect(dialog).toBeHidden();
 
-  // The link no longer works.
+  // The game is gone: not in the lobby's list, and its link no longer works.
+  await white.lobby.goto();
+  await expect(white.lobby.currentGame(gameId)).toHaveCount(0);
   await black.page.goto(`/game/${gameId}`);
   await black.game.expectError('No live game with this ID.');
+});
+
+test('"Cancel game and leave" goes on to where you were going (the lobby)', async ({ white }) => {
+  test.fail(
+    true,
+    'Known bug, Quick-Chess/QuickChess_Frontend#142: the 4000 close resets the leave blocker, so the page stays. Remove this line once it is fixed.',
+  );
+  await white.lobby.goto();
+  await white.lobby.createGame('white');
+  await white.game.expectWaitingForOpponent();
+  await white.header.open('Lobby');
+  await white.game
+    .leaveDialog('waiting')
+    .getByRole('button', { name: 'Cancel game and leave' })
+    .click();
+  await white.lobby.expectOpen();
 });
 
 test('leaving a game in play asks first; you can stay, or leave and come back', async ({

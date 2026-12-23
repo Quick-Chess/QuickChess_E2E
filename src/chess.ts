@@ -30,3 +30,33 @@ export const CHECK = [
   ['f7', 'f6'],
   ['d1', 'h5'],
 ] as const satisfies readonly Move[];
+
+/**
+ * White's h-pawn walks to the 7th rank by captures: 1. h4 g5 2. hxg5 Nf6 3. gxf6 a6 4. fxe7 a5.
+ * Then e7 can promote on d8 (taking the queen) or f8 (taking the bishop).
+ */
+export const TO_PROMOTION = [
+  ['h2', 'h4'],
+  ['g7', 'g5'],
+  ['h4', 'g5'],
+  ['g8', 'f6'],
+  ['g5', 'f6'],
+  ['a7', 'a6'],
+  ['f6', 'e7'],
+  ['a6', 'a5'],
+] as const satisfies readonly Move[];
+
+/**
+ * Both knights out and back, twice: the starting position comes up a third time after Black's
+ * 8th half-move, a draw by threefold repetition.
+ */
+export const THREEFOLD = [
+  ['g1', 'f3'],
+  ['g8', 'f6'],
+  ['f3', 'g1'],
+  ['f6', 'g8'],
+  ['g1', 'f3'],
+  ['g8', 'f6'],
+  ['f3', 'g1'],
+  ['f6', 'g8'],
+] as const satisfies readonly Move[];

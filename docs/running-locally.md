@@ -46,8 +46,8 @@ cp .env.example .env    # then fill in the two passwords
 npm test
 ```
 
-Use **your own throwaway accounts** locally (any usernames without the `e2e_` prefix, so the
-nightly cleanup removes them after 7 days): the first run creates them. Keep the real `e2e_white` /
+Use **your own throwaway accounts** locally (any usernames other than `e2e_white` / `e2e_black`;
+the nightly cleanup deletes every account after 7 days): the first run creates them. Keep the real `e2e_white` /
 `e2e_black` passwords for CI.
 
 | Command                                 | What                                                       |

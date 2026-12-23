@@ -33,6 +33,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import { apiContext, ensureAccount } from './api.ts';
+import type { Move } from './chess.ts';
 import { accounts, config, storageStatePath, type Account, type Side } from './config.ts';
 import { GamePage } from './pages/GamePage.ts';
 import { Header } from './pages/Header.ts';
@@ -138,7 +139,7 @@ async function closePlayer({ context, label }: Opened, testInfo: TestInfo): Prom
   }
 }
 
-/** A new account for this test only: e2etmp_… (no "e2e_" prefix, so the cleanup removes it). */
+/** A new account for this test only, e2etmp_…; the nightly cleanup deletes it after 7 days, like every account. */
 export function throwawayAccount(): Account {
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const username = `e2etmp_${id}`.slice(0, 30);
@@ -231,7 +232,8 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
   },
 });
 
-export { expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+export { expect };
 
 /**
  * White creates a game, Black opens the invite link (as a friend would) and joins; both see the
@@ -244,4 +246,19 @@ export async function startGame(white: Player, black: Player): Promise<string> {
   await black.game.goto(gameId);
   await white.game.expectYourMove();
   return gameId;
+}
+
+/** Plays `moves` in turn, White first. */
+export async function playMoves(white: Player, black: Player, moves: readonly Move[]) {
+  for (const [i, move] of moves.entries()) await (i % 2 === 0 ? white : black).game.play(move);
+}
+
+/** In a game with a random colour: which of the two players got White (once both see the board). */
+export async function whoIsWhite(a: Player, b: Player): Promise<{ white: Player; black: Player }> {
+  const turnLine = /^(Your move\.|White to move\.)$/;
+  await expect(a.game.status(turnLine)).toBeVisible();
+  await expect(b.game.status(turnLine)).toBeVisible();
+  return (await a.game.status('Your move.').isVisible())
+    ? { white: a, black: b }
+    : { white: b, black: a };
 }

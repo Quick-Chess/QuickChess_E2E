@@ -43,12 +43,13 @@ log in through the form.
   `expect.poll`, `expect(async () => …).toPass()` for things saved in the background
   (Past games).
 - **Each test plays its own game** and finds it by its id, never "the newest game": tests run in
-  parallel, and several CI runs can use the same accounts at the same time.
-- **Never sign in to the shared accounts, and don't log the saved session out.** One device per
-  account (backend PR #163): a sign-in ends the account's other sessions, so a test signing in
-  as `e2e_white` would sign out the saved session of every other test (their games close with
-  "Signed in on another device"). Tests that sign in or out use `signedIn: false`, which puts
-  them on throwaway accounts.
+  parallel on the run's two accounts.
+- **Never sign in to the run's two accounts, and don't log their saved session out.** One device
+  per account (backend PR #163): a sign-in ends the account's other sessions, so a test signing
+  in as the run's White would sign out the saved session of every other test (their games close
+  with "Signed in on another device"). Tests that sign in or out use `signedIn: false`, which
+  puts them on throwaway accounts of their own. A new scenario that needs another player uses
+  `extraPlayer()` or `throwawayAccount()`.
 - **Assert inside page objects** with `expect…` methods, so tests read like the steps a player
   takes, and failures point at the screen that broke.
 - **Accounts beyond the two:** use `extraPlayer()` or `throwawayAccount()` (`e2etmp_…`, removed by the

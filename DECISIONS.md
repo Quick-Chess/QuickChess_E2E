@@ -23,7 +23,8 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
 - **Two permanent accounts** (`e2e_white`, `e2e_black`, the user's choice), created by the suite
   itself on the first run (log in, else sign up) with passwords from organization secrets; the
   backend's nightly cleanup keeps `e2e_` accounts (backend #110). _Alternative:_ new accounts
-  each run (no secrets, but not the one-time users asked for).
+  each run (no secrets, but not the one-time users asked for). Replaced by a new pair per run in
+  Step 6.
 - **Sessions saved once per run** (setup project), so only the login tests use the form; logout
   logs in through the form first, because logging out ends the session for everyone using it.
   (A session copied from the setup's API context also isn't cleared by the browser on logout:
@@ -94,3 +95,20 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   that asked for Pages permissions would need them from every caller, so the app repositories'
   pull request checks would have to grant them. The nightly run moved to `pages.yml`.
 - Published also when tests fail: the site shows what failed (and the run fails).
+
+## Step 6 — A new pair of accounts per run (GitHub issue #22)
+
+- **Every run signs up its own White and Black** (`e2etmp_white_…`, `e2etmp_black_…`) instead of
+  the two permanent accounts of Step 1 and Step 4. Backend PR #163 made it one device per
+  account: a sign-in ends the account's other sessions. Runs of the three repositories overlap on
+  the shared test database, and each run's setup signed in `e2e_white` / `e2e_black`, signing
+  the other runs out mid-game (E2E #17, #21 and backend #165 failed together). User's call.
+- **Sign-up only.** The accounts are new, so the "log in, else sign up" logic, its retries for two
+  runs recreating one account, and `tests/test-accounts.spec.ts` are removed. A refused sign-up
+  is a real error.
+- **No secrets.** Passwords are random per run and live only in `.auth/`. The
+  `E2E_WHITE_PASSWORD` / `E2E_BLACK_PASSWORD` organization secrets are unused; an owner can
+  delete them.
+- _Not taken:_ one run at a time (GitHub's concurrency groups don't span repositories; a lock in
+  the database is more code and makes runs wait); a pair per repository (two pull requests of one
+  repository still clash).

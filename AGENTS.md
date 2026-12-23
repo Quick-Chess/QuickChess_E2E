@@ -49,12 +49,13 @@ scripts/               serve-frontend.mjs (Amplify-like static server), summary.
 
 - Tests act and assert like a player: roles and labels, the visible text. No sleeps
   (`waitForTimeout` is a lint error); wait for states. Details: docs/writing-tests.md.
-- Each test plays **its own game** and finds it by id: tests run in parallel and several CI runs
-  share the two accounts.
-- Never log out the saved session; a logout test logs in through the form (`signedIn: false`).
+- Each test plays **its own game** and finds it by id: tests run in parallel on the run's two
+  accounts.
+- Never sign in to the run's two accounts, or log their saved session out (one device per account:
+  it would sign out every other test). Tests that sign in or out use `signedIn: false`.
 - The API is for setup only, never to fake a player's action.
-- Secrets: never commit `.env`. The accounts' passwords are organization secrets
-  (docs/test-accounts.md). The test database is public: fake data only.
+- Accounts: every run signs up its own (`src/accounts.ts`, docs/test-accounts.md); no secrets.
+  Never commit `.env`. The test database is public: fake data only.
 - Comments and docs in plain English explaining why; record design choices in DECISIONS.md.
 
 ## Workflow

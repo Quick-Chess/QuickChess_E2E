@@ -1,12 +1,14 @@
 /**
  * Before every run (the "setup" project):
  *   1. the backend is up and reaches its database;
- *   2. the two test accounts exist: logged in, or signed up on the very first run;
- *   3. each account's session is saved, so tests start logged in without the login form.
+ *   2. this run's two accounts are signed up: new throwaway accounts, never shared with another
+ *      run (one device per account, backend PR #163; src/accounts.ts);
+ *   3. each account and its session are saved in .auth/, so tests start logged in without the
+ *      login form.
  */
-import { mkdirSync } from 'node:fs';
-import { apiContext, ensureAccount, isBackendReady } from '../src/api.ts';
-import { accounts, config, storageStatePath } from '../src/config.ts';
+import { saveRunAccount, throwawayAccount } from '../src/accounts.ts';
+import { apiContext, isBackendReady, signUpAccount } from '../src/api.ts';
+import { config, storageStatePath } from '../src/config.ts';
 import { expect, test as setup } from '@playwright/test';
 
 setup('the backend is ready', async () => {
@@ -21,15 +23,13 @@ setup('the backend is ready', async () => {
 });
 
 for (const side of ['white', 'black'] as const) {
-  setup(`the ${side} test account exists and is logged in`, async () => {
-    const account = accounts[side];
+  setup(`this run's ${side} account is signed up and logged in`, async () => {
+    const account = throwawayAccount(side, side);
     const api = await apiContext();
-    const result = await ensureAccount(api, account);
-    expect(['existing', 'created', 'created by another run']).toContain(result);
-    setup
-      .info()
-      .annotations.push({ type: 'account', description: `${account.username}: ${result}` });
-    mkdirSync('.auth', { recursive: true });
+    await signUpAccount(api, account);
+    expect((await api.get('/me')).status()).toBe(200);
+    setup.info().annotations.push({ type: 'account', description: account.username });
+    saveRunAccount(account);
     await api.storageState({ path: storageStatePath(side) });
     await api.dispose();
   });

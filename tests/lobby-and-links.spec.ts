@@ -39,7 +39,7 @@ test('a pasted invite link works in the join box', async ({ white, black }) => {
 });
 
 test.describe('An invite link opened while logged out', () => {
-  // Both on throwaway accounts: Black signs in through the form, which would sign the shared
+  // Both on throwaway accounts: Black signs in through the form, which would sign this run's
   // Black account out of every other test (one device per account).
   test.use({ signedIn: false });
 

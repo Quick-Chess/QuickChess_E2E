@@ -34,7 +34,7 @@ accessibility scan.
 playwright.config.ts   projects: setup → e2e; retries and reporters for CI
 src/config.ts          settings from the environment (zod); the two accounts
 src/api.ts             backend API for setup only: ensureAccount (login, or sign up once), health
-src/fixtures.ts        test + white/black players (own browsers), phones, extraPlayer(), startGame()
+src/fixtures.ts        test + white/black players (own browsers), phones, extraPlayer(), secondDevice(), startGame()
 src/a11y.ts            expectAccessible (axe-core), expectNoSidewaysScroll
 src/pages/             page objects; expect…() methods assert
 src/chess.ts           move sequences (FOOLS_MATE, OPENING)

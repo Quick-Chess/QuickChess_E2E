@@ -39,12 +39,16 @@ test('a pasted invite link works in the join box', async ({ white, black }) => {
 });
 
 test.describe('An invite link opened while logged out', () => {
+  // Both on throwaway accounts: Black signs in through the form, which would sign the shared
+  // Black account out of every other test (one device per account).
+  test.use({ signedIn: false });
+
   test('asks to log in, then takes you straight into the game', async ({ white, black }) => {
+    await white.login.logIn(white.account);
     await white.lobby.goto();
     const gameId = await white.lobby.createGame('white');
 
-    // Black's browser has no session: start from a fresh, logged-out page.
-    await black.page.context().clearCookies();
+    // Black's browser has no session yet.
     await black.page.goto(`/game/${gameId}`);
     await expect(black.page.getByText(`You've been invited to game ${gameId}.`)).toBeVisible();
     await black.login.submit(black.account.username, black.account.password);

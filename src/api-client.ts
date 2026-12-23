@@ -36,6 +36,28 @@ export async function signUpPlayer(account: Account = throwawayAccount()): Promi
   return { account, http, cookie: () => cookieHeader(http) };
 }
 
+/** Logs in to an existing account on a new client: a new device. */
+export async function signInPlayer(account: Account): Promise<ApiPlayer> {
+  const http = await newHttpClient();
+  const response = await http.post('/auth/login', {
+    data: { login: account.username, password: account.password },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+  return { account, http, cookie: () => cookieHeader(http) };
+}
+
+/**
+ * Only the session cookie (qc.session_token), without the 5-minute cache cookie: every request
+ * with it reads the session from the database, as a device does once its cache runs out.
+ */
+export async function sessionCookieOnly(http: APIRequestContext): Promise<string> {
+  const { cookies } = await http.storageState();
+  return cookies
+    .filter((cookie) => cookie.name === 'qc.session_token')
+    .map((cookie) => `${cookie.name}=${cookie.value}`)
+    .join('; ');
+}
+
 export async function cookieHeader(http: APIRequestContext): Promise<string> {
   const { cookies } = await http.storageState();
   return cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join('; ');

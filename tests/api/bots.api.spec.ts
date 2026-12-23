@@ -11,7 +11,8 @@ import { expect, test } from '../../src/api-fixtures.ts';
 /**
  * Games against the computer (backend #60–#62, #94). CI starts the backend with the fake engine
  * (BOT_ENGINE=fake BOT_FAKE_LINE=e7e5,d8h4: as Black it answers 1. f3 with e5 and 2. g4 with
- * Qh4#). Skipped on a backend without bot games (before backend #160) or with them switched off.
+ * Qh4#). Run locally against a backend with bot games switched off, they are skipped; in CI that
+ * fails instead.
  */
 
 interface Catalogue {
@@ -26,7 +27,9 @@ test.beforeEach(async () => {
   const response = await http.get('/bots');
   const enabled = response.status() === 200 && (await body<Catalogue>(response)).enabled === true;
   await http.dispose();
-  // eslint-disable-next-line playwright/no-skipped-test -- skipped only where the backend has no bot games
+  // CI switches bot games on (e2e.yml), so there they must be on.
+  if (process.env.CI) expect(enabled, 'GET /bots: bot games are switched on in CI').toBe(true);
+  // eslint-disable-next-line playwright/no-skipped-test -- locally, only where the backend has none
   test.skip(!enabled, 'This backend has no bot games, or they are switched off');
 });
 
@@ -105,10 +108,7 @@ test('takebacks in a bot game (backend #94): nothing to take back yet, then one 
   const { gameId } = await body(await startBotGame(player, { level: 1, color: 'white' }));
   const ws = await GameSocket.join(gameId, player);
   ws.send({ type: 'takeback' });
-  const refused = await ws.nextError();
-  // eslint-disable-next-line playwright/no-skipped-test -- skipped only before backend #94
-  test.skip(refused.code === 'INVALID_MESSAGE', 'This backend has no takebacks yet');
-  expect(refused.code).toBe('TAKEBACK_NOT_AVAILABLE');
+  await ws.nextError('TAKEBACK_NOT_AVAILABLE');
 
   await ws.move('f2f3', 2);
   ws.send({ type: 'takeback' });

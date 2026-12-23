@@ -32,7 +32,8 @@ test('…', async ({ white, black }) => {
 ```
 
 Players start **logged in** (the saved session). A test of the login form itself uses
-`test.use({ signedIn: false })` and logs in through the form.
+`test.use({ signedIn: false })`: its players are then on new throwaway accounts, logged out, and
+log in through the form.
 
 ## Rules for tests that never flake
 
@@ -43,8 +44,11 @@ Players start **logged in** (the saved session). A test of the login form itself
   (Past games).
 - **Each test plays its own game** and finds it by its id, never "the newest game": tests run in
   parallel, and several CI runs can use the same accounts at the same time.
-- **Don't log the saved session out.** Logging out ends the session for every test using it; a
-  logout test logs in through the form first (`signedIn: false`).
+- **Never sign in to the shared accounts, and don't log the saved session out.** One device per
+  account (backend PR #163): a sign-in ends the account's other sessions, so a test signing in
+  as `e2e_white` would sign out the saved session of every other test (their games close with
+  "Signed in on another device"). Tests that sign in or out use `signedIn: false`, which puts
+  them on throwaway accounts.
 - **Assert inside page objects** with `expect…` methods, so tests read like the steps a player
   takes, and failures point at the screen that broke.
 - **Counting something** ("Your record", a number of games): use two `extraPlayer()` accounts, never the shared two, which other tests and runs play on at the same time.

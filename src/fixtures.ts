@@ -14,7 +14,10 @@
  * not just another context): for machines where Firefox can't start. CI always uses Firefox.
  *
  * By default players start logged in, from the session saved by tests/global.setup.ts; a test
- * that exercises the login form itself uses `test.use({ signedIn: false })`.
+ * that exercises the login form itself uses `test.use({ signedIn: false })`. Then each player is
+ * on a new throwaway account (made for this test, not signed in): one device per account
+ * (backend PR #163), so signing in to a shared test account would sign out the saved session
+ * every other test is using.
  *
  * Traces: Playwright traces every context made during a test, these included ("trace" in
  * playwright.config.ts: kept when a test fails). Videos are recorded per player and attached when
@@ -71,7 +74,10 @@ export class Player {
 }
 
 interface Options {
-  /** Start logged in (default) or at the login form. */
+  /**
+   * Start logged in on the shared test accounts (default), or logged out on new throwaway
+   * accounts, for tests that sign in themselves.
+   */
   signedIn: boolean;
 }
 
@@ -154,6 +160,20 @@ export function throwawayAccount(): Account {
 const sessionOf = (side: Side, signedIn: boolean) =>
   signedIn ? storageStatePath(side) : undefined;
 
+/**
+ * The account a player uses: the shared test account (signed in by the setup), or for a test
+ * that signs in itself a new throwaway account. It exists (signed up here) but the session the
+ * sign-up made is dropped, so the player starts logged out.
+ */
+async function accountFor(side: Side, signedIn: boolean): Promise<Account> {
+  if (signedIn) return accounts[side];
+  const account = { ...throwawayAccount(), side };
+  const api = await apiContext();
+  await ensureAccount(api, account);
+  await api.dispose();
+  return account;
+}
+
 export const test = base.extend<Fixtures & Options, WorkerFixtures>({
   signedIn: [true, { option: true }],
 
@@ -184,15 +204,22 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
   ],
 
   white: async ({ browser, signedIn }, use, testInfo) => {
-    const opened = await openPlayer(browser, accounts.white, 'white', testInfo, {
-      storageState: sessionOf('white', signedIn),
-    });
+    const opened = await openPlayer(
+      browser,
+      await accountFor('white', signedIn),
+      'white',
+      testInfo,
+      {
+        storageState: sessionOf('white', signedIn),
+      },
+    );
     await use(opened.player);
     await closePlayer(opened, testInfo);
   },
 
   black: async ({ firefoxBrowser, signedIn }, use, testInfo) => {
-    const opened = await openPlayer(firefoxBrowser, accounts.black, 'black', testInfo, {
+    const account = await accountFor('black', signedIn);
+    const opened = await openPlayer(firefoxBrowser, account, 'black', testInfo, {
       storageState: sessionOf('black', signedIn),
     });
     await use(opened.player);
@@ -200,14 +227,26 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
   },
 
   phones: async ({ browser, webkitBrowser, signedIn }, use, testInfo) => {
-    const android = await openPlayer(browser, accounts.white, 'android', testInfo, {
-      storageState: sessionOf('white', signedIn),
-      device: phone('Pixel 7'),
-    });
-    const iphone = await openPlayer(webkitBrowser, accounts.black, 'iphone', testInfo, {
-      storageState: sessionOf('black', signedIn),
-      device: phone('iPhone 15'),
-    });
+    const android = await openPlayer(
+      browser,
+      await accountFor('white', signedIn),
+      'android',
+      testInfo,
+      {
+        storageState: sessionOf('white', signedIn),
+        device: phone('Pixel 7'),
+      },
+    );
+    const iphone = await openPlayer(
+      webkitBrowser,
+      await accountFor('black', signedIn),
+      'iphone',
+      testInfo,
+      {
+        storageState: sessionOf('black', signedIn),
+        device: phone('iPhone 15'),
+      },
+    );
     await use({ android: android.player, iphone: iphone.player });
     await closePlayer(android, testInfo);
     await closePlayer(iphone, testInfo);

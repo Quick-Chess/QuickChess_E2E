@@ -1,4 +1,4 @@
-import { errorCodeOf, expectError, newHttpClient } from '../../src/api-client.ts';
+import { body, errorCodeOf, expectError, newHttpClient } from '../../src/api-client.ts';
 import { expect, test } from '../../src/api-fixtures.ts';
 
 /** The public endpoints, and how malformed requests are refused. */
@@ -16,12 +16,12 @@ test('GET /app/version: the Android app’s minimum version and download link', 
   const http = await newHttpClient();
   const response = await http.get('/app/version');
   expect(response.status()).toBe(200);
-  expect(await response.json()).toMatchObject({
-    android: {
-      minVersion: expect.stringMatching(/^\d+\.\d+\.\d+$/),
-      latestUrl: expect.any(String),
-    },
-  });
+  const { android } = await body<{ android: { minVersion: string | null; latestUrl: string } }>(
+    response,
+  );
+  expect(android.latestUrl).toMatch(/^https:\/\//);
+  // null when MIN_ANDROID_VERSION isn't set (CI, and production until it is needed).
+  expect(android.minVersion ?? '1.0.0').toMatch(/^\d+\.\d+\.\d+$/);
   await http.dispose();
 });
 

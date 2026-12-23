@@ -19,7 +19,7 @@ test('the summary: players, games, server and apps; never anyone’s name', asyn
     players: { online: expect.any(Number), accounts: { total: expect.any(Number) } },
     games: { live: expect.any(Number), maxLiveGames: expect.any(Number) },
     server: { uptimeSeconds: expect.any(Number), database: { status: 'up' } },
-    apps: { minAndroidVersion: expect.any(String) },
+    apps: { androidVersions: expect.any(Array) },
   });
   expect(summary.players.accounts.total).toBeGreaterThanOrEqual(1);
   expect(JSON.stringify(summary)).not.toContain(player.account.username);

@@ -9,21 +9,29 @@ export class Header {
   }
 
   /**
-   * Logs out and waits until the SERVER confirms it (POST /auth/logout removes the httpOnly
-   * session cookies). The app shows the login screen at once, before that answer; a page load
-   * fired in the same instant could still carry the old cookies (frontend #112).
+   * Logs out and waits until the SERVER has ended the session: its answer removes the httpOnly
+   * session cookie. The app shows the login screen at once, before that answer; a page load
+   * fired in the same instant could still carry the old cookie (frontend #112).
+   *
+   * Waits for the result, not for a route (issue #32): the cookie gone from the browser holds
+   * whichever sign-out route the frontend calls.
    */
   async logOut(): Promise<void> {
-    const loggedOut = this.page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/auth/logout') && response.request().method() === 'POST',
-    );
     await this.page.getByRole('button', { name: 'Log out' }).click();
     await expect(this.page.getByRole('heading', { name: 'Log in' })).toBeVisible();
-    expect((await loggedOut).ok(), 'the server ended the session').toBe(true);
+    await expect
+      .poll(async () => (await this.page.context().cookies()).some(isSessionCookie), {
+        message: 'the server ended the session (its cookie is removed)',
+      })
+      .toBe(false);
   }
 
   async expectLoggedInAs(username: string): Promise<void> {
     await expect(this.page.getByRole('banner')).toContainText(username);
   }
+}
+
+/** The backend's session cookie (better-auth; Quick-Chess/QuickChess_Backend src/auth/auth.ts). */
+function isSessionCookie(cookie: { name: string }): boolean {
+  return cookie.name === 'qc.session_token';
 }

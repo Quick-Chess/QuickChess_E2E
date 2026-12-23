@@ -19,8 +19,8 @@
 #       report site to GitHub Pages;
 #     - by hand (Actions → End-to-end → Run workflow) with any commits.
 #
-#   Needs the secrets E2E_WHITE_PASSWORD and E2E_BLACK_PASSWORD (organization secrets, shared
-#   with the three repositories; docs/test-accounts.md). Callers pass them with "secrets: inherit".
+#   Needs no account secrets: every run signs up its own accounts on the test database
+#   (docs/test-accounts.md), so runs of different repositories never share a session.
 
 name: End-to-end
 
@@ -61,19 +61,8 @@ jobs:
       CI: true
       FRONTEND_URL: https://localhost:4443
       API_URL: https://localhost:3443
-      E2E_WHITE_USERNAME: e2e_white
-      E2E_BLACK_USERNAME: e2e_black
-      E2E_WHITE_PASSWORD: ${{ secrets.E2E_WHITE_PASSWORD }}
-      E2E_BLACK_PASSWORD: ${{ secrets.E2E_BLACK_PASSWORD }}
       NEXT_TELEMETRY_DISABLED: 1
     steps:
-      - name: Test account passwords are set
-        run: |
-          if [ -z "$E2E_WHITE_PASSWORD" ] || [ -z "$E2E_BLACK_PASSWORD" ]; then
-            echo "::error title=E2E secrets missing::E2E_WHITE_PASSWORD and E2E_BLACK_PASSWORD must be set (organization secrets shared with this repository; pull requests from forks get none). See docs/test-accounts.md in QuickChess_E2E."
-            exit 1
-          fi
-
       - name: Check out the tests
         uses: actions/checkout@v5
         with:

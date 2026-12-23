@@ -23,6 +23,15 @@ export class LoginPage {
     await expect(this.page).toHaveURL(/\/lobby$/);
   }
 
+  /**
+   * Signed out because the account signed in on another device (one device per account,
+   * backend #163; frontend #143): the login form, saying so.
+   */
+  async expectSignedInElsewhere(): Promise<void> {
+    await expect(this.page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+    await expect(this.page.getByText(/You signed in on another device/)).toBeVisible();
+  }
+
   async expectError(message: string | RegExp): Promise<void> {
     await expect(this.page.getByRole('alert').filter({ hasText: message })).toBeVisible();
   }

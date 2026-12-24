@@ -136,3 +136,15 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   the frontend PR fails until this one merges. The two checks accept either text (a regular
   expression; `GamePage.expectError` takes one too). GitHub issue #35, after the frontend and
   backend PRs, keeps only the new text.
+
+## Step 9 — The move after checkmate accepts the end-of-game close (GitHub issue #39, backend #177)
+
+- **Why:** backend PR #178 (story #177) closes a game's connections with `4000` right after the
+  result: the finished game leaves server memory at once. The Fool's mate test sent a move after
+  the checkmate and expected `GAME_OVER`; now the move gets nothing (the connection is closing),
+  or `GAME_NOT_FOUND` if it arrives just before the close.
+- **Both answers accepted, for now** (the same reason as Step 8: each repository's End-to-end
+  check runs the others' `main`): `GAME_OVER` (backend `main`), or the close with `4000`, with or
+  without a `GAME_NOT_FOUND` error first (#178). GitHub issue #35, after #178, keeps only the
+  close.
+- **Checked** against both backends locally, 3 runs each.

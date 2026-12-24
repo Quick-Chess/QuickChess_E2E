@@ -1,5 +1,6 @@
 /**
- * "/game/<id>": the board, the status line, draw / resign, and the game-over panel.
+ * "/game/<id>": the board, the status line, draw / resign, and the game-over panel (backend #177:
+ * the result, "View board" and "Back to lobby"; no rematch).
  *
  * Moves are made by clicking (or, on a touch screen, tapping) the from- and to-squares
  * (react-chessboard marks each square with data-square="e2"), the way a player does on a phone.
@@ -127,6 +128,28 @@ export class GamePage {
     await expect(this.gameOver).toContainText(reason);
   }
 
+  /** The game-over panel's buttons: "View board" and "Back to lobby", nothing else. */
+  async expectResultActions(): Promise<void> {
+    await expect(this.gameOver.getByRole('button', { name: 'View board' })).toBeVisible();
+    await expect(this.gameOver.getByRole('link', { name: 'Back to lobby' })).toBeVisible();
+    await expect(this.gameOver.getByRole('button')).toHaveCount(1);
+    await expect(this.gameOver.getByText(/rematch|new game/i)).toHaveCount(0);
+  }
+
+  async viewBoard(): Promise<void> {
+    await this.press(this.gameOver.getByRole('button', { name: 'View board' }));
+  }
+
+  /** A click on the dark area around the panel (over the board's corner). */
+  async pressOutsideResult(): Promise<void> {
+    if (this.touch) await this.gameOver.tap({ position: { x: 5, y: 5 } });
+    else await this.gameOver.click({ position: { x: 5, y: 5 } });
+  }
+
+  async backToLobby(): Promise<void> {
+    await this.press(this.gameOver.getByRole('link', { name: 'Back to lobby' }));
+  }
+
   async resign(): Promise<void> {
     await this.press(this.actions.getByRole('button', { name: 'Resign' }));
     const confirm = this.page.getByRole('alertdialog', { name: 'Resign this game?' });
@@ -182,7 +205,7 @@ export class GamePage {
   }
 
   /** An error instead of the game (unknown id, game full, …). */
-  async expectError(message: string | RegExp): Promise<void> {
+  async expectError(message: string): Promise<void> {
     await expect(this.page.getByText(message)).toBeVisible();
   }
 }

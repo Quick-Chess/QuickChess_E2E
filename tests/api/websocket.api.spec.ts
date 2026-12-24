@@ -11,6 +11,7 @@ const CLOSE = {
   NOT_A_PLAYER: 4403,
   NOT_FOUND: 4404,
   TOKEN_EXPIRED: 4409,
+  GAME_ENDED: 4000,
 };
 
 test.describe('connections that are refused', () => {
@@ -115,8 +116,14 @@ test("a full game: Fool's mate ends in checkmate for both players", async ({ gam
       moves: [{ san: 'f3' }, { san: 'e5' }, { san: 'g4' }, { san: 'Qh4#' }],
     });
   }
+  // A move after the end. Backend #177 closes the connection with 4000 right after the result
+  // (an action just before the close may get GAME_NOT_FOUND); the backend's main still answers
+  // GAME_OVER. Both are accepted until #177 merges (GitHub issue #39); #35 keeps only the close.
   ws.white.send({ type: 'move', from: 'e2', to: 'e4' });
-  await ws.white.nextError('GAME_OVER');
+  const error = await ws.white.nextError().catch(() => undefined); // undefined: closed first
+  if (error?.code === 'GAME_OVER') return;
+  if (error) expect(error.code).toBe('GAME_NOT_FOUND');
+  expect((await ws.white.closed).code).toBe(CLOSE.GAME_ENDED);
 });
 
 test('resigning ends the game: the opponent wins', async ({ game }) => {

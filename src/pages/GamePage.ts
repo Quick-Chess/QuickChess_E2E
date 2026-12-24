@@ -182,7 +182,7 @@ export class GamePage {
   }
 
   /** An error instead of the game (unknown id, game full, …). */
-  async expectError(message: string): Promise<void> {
+  async expectError(message: string | RegExp): Promise<void> {
     await expect(this.page.getByText(message)).toBeVisible();
   }
 }

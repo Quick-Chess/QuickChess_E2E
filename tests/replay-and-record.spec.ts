@@ -52,7 +52,12 @@ test('a past game is only for its players: a stranger is told it is not theirs',
 
   const stranger = await extraPlayer();
   await stranger.page.goto(`/past-games/${gameId}`);
-  await expect(stranger.page.getByText('This game is not in your past games.')).toBeVisible();
+  // The old text or the new one (backend #177); #35 keeps only the new.
+  await expect(
+    stranger.page.getByText(
+      /(This game is not in your past games\.|Game not found\. Try refreshing the page\.)/,
+    ),
+  ).toBeVisible();
 });
 
 test('"Your record" counts a finished game for both players', async ({ extraPlayer }) => {

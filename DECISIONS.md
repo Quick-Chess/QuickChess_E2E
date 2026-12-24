@@ -117,10 +117,22 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
 
 - **Rematch is removed** from QuickChess (backend #177): a game's connection closes when it ends
   (`4000`), a finished game leaves server memory at once (a new connection gets `4404`), and the
-  end-of-game popup offers View board, Back to lobby and New game.
+  end-of-game popup offers View board and Back to lobby.
 - **Removed first, in their own PR:** the two rematch browser tests, the rematch WebSocket test,
   the page helpers (`offerRematch`, `acceptRematch`, `declineRematch`, `expectMovedToNewGame`) and
   `rematch` in the `GameView` type. `draw-and-rematch.spec.ts` is now `draw.spec.ts`. Each
   repository's End-to-end check runs this repository's `main`, so the rematch tests must be gone
   before the frontend and backend PRs of #177, and the new end-of-game tests can only come after
   both (GitHub issue #35).
+
+## Step 8 — Two "not found" checks accept the new text (GitHub issue #37, backend #177)
+
+- **Why:** the frontend's PR for #177 (QuickChess_Frontend #167) shows one message for a game that
+  can't be found, "Game not found. Try refreshing the page.": a cancelled game's link (the page now
+  opens Past games) and a stranger opening someone else's past game. Two tests checked the old
+  texts ("No live game with this ID.", "This game is not in your past games.").
+- **Both texts accepted, for now:** each repository's End-to-end check runs this repository's
+  `main`, so a test expecting only the new text would fail here until the frontend PR merges, and
+  the frontend PR fails until this one merges. The two checks accept either text (a regular
+  expression; `GamePage.expectError` takes one too). GitHub issue #35, after the frontend and
+  backend PRs, keeps only the new text.

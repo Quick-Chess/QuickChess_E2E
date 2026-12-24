@@ -122,12 +122,6 @@ export interface GameView {
   black: { name: string } | null;
   result: { winner: 'white' | 'black' | null; reason: string } | null;
   drawOffer: 'white' | 'black' | null;
-  rematch: {
-    offeredBy: string | null;
-    declinedBy: string | null;
-    nextGameId: string | null;
-    closed?: boolean;
-  };
   disconnectMsLeft: { white: number | null; black: number | null };
   firstMoveMsLeft: number | null;
   bot?: unknown;

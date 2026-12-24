@@ -1,5 +1,5 @@
 /**
- * "/game/<id>": the board, the status line, draw / resign / rematch, and the game-over panel.
+ * "/game/<id>": the board, the status line, draw / resign, and the game-over panel.
  *
  * Moves are made by clicking (or, on a touch screen, tapping) the from- and to-squares
  * (react-chessboard marks each square with data-square="e2"), the way a player does on a phone.
@@ -154,17 +154,6 @@ export class GamePage {
     await expect(this.page.getByRole('button', { name: 'Offer draw' })).toBeEnabled();
   }
 
-  /** From the game-over panel. */
-  async offerRematch(): Promise<void> {
-    await this.press(this.gameOver.getByRole('button', { name: /Rematch/ }));
-    await expect(this.status('Rematch offered. Waiting for your opponent…')).toBeVisible();
-  }
-
-  async declineRematch(): Promise<void> {
-    await expect(this.status('Your opponent wants a rematch.')).toBeVisible();
-    await this.press(this.gameOver.getByRole('button', { name: 'Decline' }));
-  }
-
   /**
    * Leaving the page asks first: "Leave the game?" (in progress) or "Leave and cancel this
    * game?" (nobody joined yet). Returns that dialog.
@@ -180,19 +169,6 @@ export class GamePage {
     return this.page.getByText(
       /(Make your first move|White must make their first move) within \d+ s/,
     );
-  }
-
-  async acceptRematch(): Promise<void> {
-    await expect(this.status('Your opponent wants a rematch.')).toBeVisible();
-    await this.press(this.gameOver.getByRole('button', { name: 'Accept' }));
-  }
-
-  /** The page moved on to another game; returns its id. */
-  async expectMovedToNewGame(previousId: string): Promise<string> {
-    await expect(this.page).not.toHaveURL(new RegExp(`/game/${previousId}$`));
-    await expect(this.page).toHaveURL(GAME_URL);
-    await expect(this.board).toBeVisible();
-    return this.gameId();
   }
 
   async expectOpponentAway(colour: 'White' | 'Black'): Promise<void> {

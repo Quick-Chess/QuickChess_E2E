@@ -112,3 +112,15 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
 - _Not taken:_ one run at a time (GitHub's concurrency groups don't span repositories; a lock in
   the database is more code and makes runs wait); a pair per repository (two pull requests of one
   repository still clash).
+
+## Step 7 — Rematch tests removed (GitHub issue #34, backend #177)
+
+- **Rematch is removed** from QuickChess (backend #177): a game's connection closes when it ends
+  (`4000`), a finished game leaves server memory at once (a new connection gets `4404`), and the
+  end-of-game popup offers View board, Back to lobby and New game.
+- **Removed first, in their own PR:** the two rematch browser tests, the rematch WebSocket test,
+  the page helpers (`offerRematch`, `acceptRematch`, `declineRematch`, `expectMovedToNewGame`) and
+  `rematch` in the `GameView` type. `draw-and-rematch.spec.ts` is now `draw.spec.ts`. Each
+  repository's End-to-end check runs this repository's `main`, so the rematch tests must be gone
+  before the frontend and backend PRs of #177, and the new end-of-game tests can only come after
+  both (GitHub issue #35).

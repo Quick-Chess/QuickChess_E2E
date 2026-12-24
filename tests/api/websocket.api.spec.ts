@@ -1,4 +1,4 @@
-import { body, createGame, GameSocket } from '../../src/api-client.ts';
+import { createGame, GameSocket } from '../../src/api-client.ts';
 import { expect, test } from '../../src/api-fixtures.ts';
 
 /**
@@ -7,7 +7,6 @@ import { expect, test } from '../../src/api-fixtures.ts';
  */
 
 const CLOSE = {
-  GAME_ENDED: 4000,
   AUTH_FAILED: 4401,
   NOT_A_PLAYER: 4403,
   NOT_FOUND: 4404,
@@ -157,40 +156,6 @@ test('draws: not before the first move; offer, decline, offer again, accept', as
       result: { winner: null, reason: 'draw_agreed' },
     });
   }
-});
-
-test('rematch: not during the game; declined; then accepted: a new game, colours swapped, old connections closed', async ({
-  game,
-}) => {
-  const { ws, white, black } = await game();
-  ws.white.send({ type: 'offer_rematch' });
-  await ws.white.nextError('GAME_NOT_FINISHED');
-  await ws.white.move('e2e4', 1);
-  ws.black.send({ type: 'resign' });
-  await ws.white.nextState((g) => g.status === 'finished');
-
-  ws.black.send({ type: 'accept_rematch' });
-  await ws.black.nextError('NO_REMATCH_OFFER');
-  ws.white.send({ type: 'offer_rematch' });
-  await ws.black.nextState((g) => g.rematch.offeredBy === 'white');
-  ws.white.send({ type: 'offer_rematch' });
-  await ws.white.nextError('REMATCH_ALREADY_OFFERED');
-  ws.black.send({ type: 'decline_rematch' });
-  await ws.white.nextState((g) => g.rematch.declinedBy === 'black' && g.rematch.offeredBy === null);
-
-  ws.black.send({ type: 'offer_rematch' });
-  await ws.white.nextState((g) => g.rematch.offeredBy === 'black');
-  ws.white.send({ type: 'accept_rematch' });
-  const { rematch } = await ws.white.nextState((g) => g.rematch.nextGameId !== null);
-  expect((await ws.white.closed).code).toBe(CLOSE.GAME_ENDED);
-  expect((await ws.black.closed).code).toBe(CLOSE.GAME_ENDED);
-
-  const next = await body(await white.http.get(`/games/${rematch.nextGameId}`));
-  expect(next).toMatchObject({
-    status: 'active',
-    white: { name: black.account.username },
-    black: { name: white.account.username },
-  });
 });
 
 test('presence: the opponent leaving and coming back is announced, with the time left to return', async ({

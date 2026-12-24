@@ -148,3 +148,21 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   without a `GAME_NOT_FOUND` error first (#178). GitHub issue #35, after #178, keeps only the
   close.
 - **Checked** against both backends locally, 3 runs each.
+
+## Step 10 — The end of a game, after backend #177 (GitHub issue #35)
+
+- **New browser tests** (`end-of-game.spec.ts`): the popup shows the result with View board and
+  Back to lobby only; View board, a click on the dark area around the popup, Back to lobby followed
+  by the game's link, and a reload all open the saved game at `/past-games/<id>`.
+- **New API tests** (`websocket.api.spec.ts`): the result, then both connections close with
+  `4000` and nothing after; a new connection gets `4404` with no message; `GET /games/<id>` is
+  `404 GAME_NOT_FOUND`; the rematch messages are `INVALID_MESSAGE`.
+- **Only the new behaviour now** (Steps 8 and 9 accepted both while the PRs were open): the
+  Fool's mate test expects the close with `4000` (or `GAME_NOT_FOUND` just before it), the two
+  "not found" checks expect "Game not found. Try refreshing the page.", and
+  `GamePage.expectError` takes a string again.
+- **The saved game is reloaded if needed** (`PastGamesPage.expectSavedGameOpen`): it is saved in
+  the background, so a page opened in the moment before the save shows "Game not found. Try
+  refreshing the page."; the test reloads, as a player would. _Not taken:_ waiting for the save
+  through another page first (it would move that player away from the popup under test).
+- Bot games are unchanged: no test change.

@@ -1,4 +1,4 @@
-import { createGame, GameSocket } from '../../src/api-client.ts';
+import { createGame, expectError, GameSocket } from '../../src/api-client.ts';
 import { expect, test } from '../../src/api-fixtures.ts';
 
 /**
@@ -116,13 +116,11 @@ test("a full game: Fool's mate ends in checkmate for both players", async ({ gam
       moves: [{ san: 'f3' }, { san: 'e5' }, { san: 'g4' }, { san: 'Qh4#' }],
     });
   }
-  // A move after the end. Backend #177 closes the connection with 4000 right after the result
-  // (an action just before the close may get GAME_NOT_FOUND); the backend's main still answers
-  // GAME_OVER. Both are accepted until #177 merges (GitHub issue #39); #35 keeps only the close.
+  // A move after the end (backend #177): the connection closes with 4000 right after the
+  // result; a move that arrives just before the close gets GAME_NOT_FOUND.
   ws.white.send({ type: 'move', from: 'e2', to: 'e4' });
   const error = await ws.white.nextError().catch(() => undefined); // undefined: closed first
-  if (error?.code === 'GAME_OVER') return;
-  if (error) expect(error.code).toBe('GAME_NOT_FOUND');
+  expect([undefined, 'GAME_NOT_FOUND']).toContain(error?.code);
   expect((await ws.white.closed).code).toBe(CLOSE.GAME_ENDED);
 });
 
@@ -135,6 +133,40 @@ test('resigning ends the game: the opponent wins', async ({ game }) => {
       result: { winner: 'white', reason: 'resignation' },
     });
   }
+});
+
+// Backend #177: a finished game leaves server memory at once; it is read only from Past games.
+test('the end of a game: the result, then both connections close with 4000; the game is no longer live', async ({
+  game,
+}) => {
+  const { gameId, white, ws } = await game();
+  await ws.white.move('e2e4', 1);
+  ws.black.send({ type: 'resign' });
+  for (const socket of [ws.white, ws.black]) {
+    await socket.nextState((g) => g.status === 'finished');
+    expect(await socket.closed).toEqual({ code: CLOSE.GAME_ENDED, reason: 'Game ended' });
+    // The result was the last message: nothing after it.
+    expect(socket.received.at(-1)).toMatchObject({
+      type: 'game_state',
+      game: { status: 'finished' },
+    });
+  }
+
+  // A new connection (a second tab, a reload) is refused like an unknown game, with no state.
+  const late = await GameSocket.connect(gameId, { cookie: await white.cookie() });
+  expect(await late.closed).toEqual({ code: CLOSE.NOT_FOUND, reason: 'Game not found' });
+  expect(late.received).toEqual([]);
+  await expectError(await white.http.get(`/games/${gameId}`), 404, 'GAME_NOT_FOUND');
+});
+
+test('there is no rematch: the rematch messages are refused as invalid', async ({ game }) => {
+  const { ws } = await game();
+  for (const type of ['offer_rematch', 'accept_rematch', 'decline_rematch']) {
+    ws.white.send({ type });
+    await ws.white.nextError('INVALID_MESSAGE');
+  }
+  // Nothing changed: the game goes on.
+  expect(await ws.white.move('e2e4', 1)).toMatchObject({ status: 'active' });
 });
 
 test('draws: not before the first move; offer, decline, offer again, accept', async ({ game }) => {

@@ -25,6 +25,22 @@ export class PastGamesPage {
     return this.row(gameId);
   }
 
+  /**
+   * "/past-games/<id>" shows this saved game. The game is saved in the background, so a page
+   * opened in the moment before the save says "Game not found. Try refreshing the page.": it is
+   * reloaded, as a player would (backend #177).
+   */
+  async expectSavedGameOpen(gameId: string): Promise<void> {
+    await expect(this.page).toHaveURL(new RegExp(`/past-games/${gameId}$`));
+    const heading = this.page.getByRole('heading', { name: `Game ${gameId}` });
+    await expect(async () => {
+      if (await this.page.getByText('Game not found. Try refreshing the page.').isVisible()) {
+        await this.page.reload();
+      }
+      await expect(heading).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+  }
+
   /** Shows only Won / Lost / Drawn games (or All again). */
   async filter(label: 'All' | 'Won' | 'Lost' | 'Drawn'): Promise<void> {
     const group = this.page.getByRole('group', { name: 'Filter by result' });

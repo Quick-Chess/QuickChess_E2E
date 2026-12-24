@@ -26,10 +26,8 @@ test('leaving a game nobody joined: "Stay and wait" keeps it, "Cancel game and l
   await white.lobby.goto();
   await expect(white.lobby.currentGame(gameId)).toHaveCount(0);
   await black.page.goto(`/game/${gameId}`);
-  // The old text or the new one (backend #177: the page opens Past games); #35 keeps only the new.
-  await black.game.expectError(
-    /(No live game with this ID\.|Game not found\. Try refreshing the page\.)/,
-  );
+  // The page opens Past games, where a cancelled game isn't either (backend #177).
+  await black.game.expectError('Game not found. Try refreshing the page.');
 });
 
 test('"Cancel game and leave" goes on to where you were going (the lobby)', async ({ white }) => {

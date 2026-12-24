@@ -123,4 +123,4 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   `rematch` in the `GameView` type. `draw-and-rematch.spec.ts` is now `draw.spec.ts`. Each
   repository's End-to-end check runs this repository's `main`, so the rematch tests must be gone
   before the frontend and backend PRs of #177, and the new end-of-game tests can only come after
-  both (part 2 of #34).
+  both (GitHub issue #35).

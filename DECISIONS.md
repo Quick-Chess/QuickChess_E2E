@@ -166,3 +166,24 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   refreshing the page."; the test reloads, as a player would. _Not taken:_ waiting for the save
   through another page first (it would move that player away from the popup under test).
 - Bot games are unchanged: no test change.
+
+## Step 11 — Accounts through better-auth's routes (GitHub issue #42, backend #161)
+
+- **Why:** the backend's `/auth/signup`, `/auth/login`, `/auth/refresh` and `/auth/logout` were
+  temporary wrappers around better-auth (backend #131). The website and the app use
+  `/api/auth/*` since frontend #164, and backend #161 removes the wrappers; its End-to-end check
+  runs this suite, so the suite moves first (`/api/auth/*` is already on the backend's `main`).
+- **Setup and the API client:** accounts are signed up through `POST /api/auth/sign-up/email`
+  (with `name` = the username, which better-auth requires; it answers `200`) and signed in
+  through `POST /api/auth/sign-in/username`.
+- **Error codes:** `errorCodeOf` reads both bodies, the backend's `{ error: { code } }` and
+  better-auth's `{ code }`. It moved from `api-client.ts` to `api.ts`, because the setup needs it
+  too and `api-client.ts` → `fixtures.ts` → `api.ts` would be an import cycle.
+- **`auth.api.spec.ts`** checks better-auth's answers: `400 VALIDATION_ERROR` (the backend's
+  sign-up rules), `400 USERNAME_IS_ALREADY_TAKEN`, `422 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`,
+  sign-in by username and by email, `401 INVALID_USERNAME_OR_PASSWORD` (a wrong password or an
+  unknown user, the same answer) and `INVALID_EMAIL_OR_PASSWORD`, sign-out `200`.
+- **`websocket.api.spec.ts`:** signs out through `/api/auth/sign-out`; `4409` is named
+  `SESSION_ENDED`, as in the frontend and the backend.
+- The browser tests are unchanged: they sign in through the website, and `Header.logOut` waits for
+  whichever sign-out route it calls.

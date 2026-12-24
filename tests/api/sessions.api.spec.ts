@@ -1,5 +1,5 @@
+import { errorCodeOf } from '../../src/api.ts';
 import {
-  errorCodeOf,
   GameSocket,
   newHttpClient,
   sessionCookieOnly,

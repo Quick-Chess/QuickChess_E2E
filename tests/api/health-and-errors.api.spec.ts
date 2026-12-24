@@ -1,4 +1,5 @@
-import { body, errorCodeOf, expectError, newHttpClient } from '../../src/api-client.ts';
+import { errorCodeOf } from '../../src/api.ts';
+import { body, expectError, newHttpClient } from '../../src/api-client.ts';
 import { expect, test } from '../../src/api-fixtures.ts';
 
 /** The public endpoints, and how malformed requests are refused. */

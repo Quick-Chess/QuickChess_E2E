@@ -2,9 +2,15 @@ import { expectError, newHttpClient, signUpPlayer } from '../../src/api-client.t
 import { expect, test } from '../../src/api-fixtures.ts';
 import { throwawayAccount } from '../../src/fixtures.ts';
 
-/** Accounts and sessions over HTTP: sign-up, login, /me, logout. */
+/**
+ * Accounts and sessions over HTTP: sign-up, sign-in, /me, sign-out, through better-auth's routes
+ * (/api/auth/*, backend #138), as the website and the app call them. Its error bodies are
+ * `{ code, message }`, with its own codes.
+ */
 
-test('sign-up answers 201 with the user and starts a session', async () => {
+const SIGN_UP = '/api/auth/sign-up/email';
+
+test('sign-up answers 200 with the user and starts a session', async () => {
   const account = throwawayAccount();
   const player = await signUpPlayer(account);
   const me = await player.http.get('/me');
@@ -25,61 +31,67 @@ test('sign-up refuses bad input with 400 VALIDATION_ERROR', async () => {
     { username, email: 'not-an-email', password },
     { username: 'a', email, password }, // too short a username
   ]) {
-    await expectError(await http.post('/auth/signup', { data }), 400, 'VALIDATION_ERROR');
+    // better-auth requires a name; the backend replaces it with the username.
+    await expectError(
+      await http.post(SIGN_UP, { data: { ...data, name: 'e2e' } }),
+      400,
+      'VALIDATION_ERROR',
+    );
   }
   await http.dispose();
 });
 
-test('sign-up refuses a username or an email already used: 409', async ({ newPlayer }) => {
+test('sign-up refuses a username (400) or an email (422) already used', async ({ newPlayer }) => {
   const existing = await newPlayer();
   const http = await newHttpClient();
   const other = throwawayAccount();
+  const { username, email } = existing.account;
   await expectError(
-    await http.post('/auth/signup', {
-      data: { username: existing.account.username, email: other.email, password: other.password },
+    await http.post(SIGN_UP, {
+      data: { username, email: other.email, password: other.password, name: username },
     }),
-    409,
-    'USERNAME_TAKEN',
+    400,
+    'USERNAME_IS_ALREADY_TAKEN',
   );
   await expectError(
-    await http.post('/auth/signup', {
-      data: { username: other.username, email: existing.account.email, password: other.password },
+    await http.post(SIGN_UP, {
+      data: { username: other.username, email, password: other.password, name: other.username },
     }),
-    409,
-    'EMAIL_TAKEN',
+    422,
+    'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL',
   );
   await http.dispose();
 });
 
-test('login with the username or the email; a wrong password or an unknown login is 401', async ({
+test('sign-in by username or by email; a wrong password or an unknown login is 401', async ({
   newPlayer,
 }) => {
   const { account } = await newPlayer();
-  for (const login of [account.username, account.email]) {
+  const { username, email, password } = account;
+  for (const [path, data] of [
+    ['/api/auth/sign-in/username', { username, password }],
+    ['/api/auth/sign-in/email', { email, password }],
+  ] as const) {
     const http = await newHttpClient();
-    const response = await http.post('/auth/login', {
-      data: { login, password: account.password },
-    });
-    expect(response.status(), login).toBe(200);
-    expect(await response.json()).toMatchObject({ user: { username: account.username } });
+    const response = await http.post(path, { data });
+    expect(response.status(), path).toBe(200);
+    expect(await response.json()).toMatchObject({ user: { username } });
     expect((await http.get('/me')).status()).toBe(200);
     await http.dispose();
   }
   const http = await newHttpClient();
-  await expectError(
-    await http.post('/auth/login', {
-      data: { login: account.username, password: `${account.password}-wrong` },
-    }),
-    401,
-    'INVALID_CREDENTIALS',
-  );
-  await expectError(
-    await http.post('/auth/login', {
-      data: { login: throwawayAccount().username, password: account.password },
-    }),
-    401,
-    'INVALID_CREDENTIALS',
-  );
+  const wrong = `${password}-wrong`;
+  for (const [path, data, code] of [
+    ['/api/auth/sign-in/username', { username, password: wrong }, 'INVALID_USERNAME_OR_PASSWORD'],
+    [
+      '/api/auth/sign-in/username',
+      { username: throwawayAccount().username, password },
+      'INVALID_USERNAME_OR_PASSWORD',
+    ],
+    ['/api/auth/sign-in/email', { email, password: wrong }, 'INVALID_EMAIL_OR_PASSWORD'],
+  ] as const) {
+    await expectError(await http.post(path, { data }), 401, code);
+  }
   await http.dispose();
 });
 
@@ -97,9 +109,9 @@ test('without a session: /me and the player routes are 401 MISSING_TOKEN', async
   await http.dispose();
 });
 
-test('logout answers 204 and ends the session', async ({ newPlayer }) => {
+test('sign-out answers 200 and ends the session', async ({ newPlayer }) => {
   const player = await newPlayer();
   expect((await player.http.get('/me')).status()).toBe(200);
-  expect((await player.http.post('/auth/logout')).status()).toBe(204);
+  expect((await player.http.post('/api/auth/sign-out')).status()).toBe(200);
   await expectError(await player.http.get('/me'), 401, 'MISSING_TOKEN');
 });

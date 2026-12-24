@@ -6,6 +6,7 @@
  * with the browser suite or with other runs on the shared test database.
  */
 import { expect, request, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { errorCodeOf } from './api.ts';
 import { config, type Account } from './config.ts';
 import { throwawayAccount } from './fixtures.ts';
 
@@ -26,21 +27,25 @@ export function newHttpClient(origin: string = config.frontendUrl): Promise<APIR
   });
 }
 
-/** Signs up a new throwaway account; the client keeps its session. */
+/**
+ * Signs up a new throwaway account through better-auth (backend #138); the client keeps its
+ * session. better-auth requires a `name`: the username, as the website sends it.
+ */
 export async function signUpPlayer(account: Account = throwawayAccount()): Promise<ApiPlayer> {
   const http = await newHttpClient();
-  const response = await http.post('/auth/signup', {
-    data: { username: account.username, email: account.email, password: account.password },
+  const { username, email, password } = account;
+  const response = await http.post('/api/auth/sign-up/email', {
+    data: { username, email, password, name: username },
   });
-  expect(response.status(), await response.text()).toBe(201);
+  expect(response.status(), await response.text()).toBe(200);
   return { account, http, cookie: () => cookieHeader(http) };
 }
 
-/** Logs in to an existing account on a new client: a new device. */
+/** Signs in to an existing account by username on a new client: a new device. */
 export async function signInPlayer(account: Account): Promise<ApiPlayer> {
   const http = await newHttpClient();
-  const response = await http.post('/auth/login', {
-    data: { login: account.username, password: account.password },
+  const response = await http.post('/api/auth/sign-in/username', {
+    data: { username: account.username, password: account.password },
   });
   expect(response.status(), await response.text()).toBe(200);
   return { account, http, cookie: () => cookieHeader(http) };
@@ -61,12 +66,6 @@ export async function sessionCookieOnly(http: APIRequestContext): Promise<string
 export async function cookieHeader(http: APIRequestContext): Promise<string> {
   const { cookies } = await http.storageState();
   return cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join('; ');
-}
-
-/** The `{ error: { code } }` of a refused request. */
-export async function errorCodeOf(response: APIResponse): Promise<string | undefined> {
-  const body = (await response.json().catch(() => ({}))) as { error?: { code?: string } };
-  return body.error?.code;
 }
 
 /** A response body as the tests read it: the fields they use, the rest unknown. */

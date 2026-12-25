@@ -5,7 +5,7 @@
  * Every request carries the frontend's Origin: the backend refuses changes from other pages
  * (CSRF check), exactly as a browser would be refused.
  */
-import { request, type APIRequestContext } from '@playwright/test';
+import { request, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { config, type Account } from './config.ts';
 
 export async function apiContext(): Promise<APIRequestContext> {
@@ -17,26 +17,31 @@ export async function apiContext(): Promise<APIRequestContext> {
   });
 }
 
-interface ErrorBody {
-  error?: { code?: string; message?: string };
-}
-
-async function errorCode(response: { json(): Promise<unknown> }): Promise<string | undefined> {
-  const body = (await response.json().catch(() => ({}))) as ErrorBody;
-  return body.error?.code;
+/**
+ * The error code of a refused request, from either error body the backend sends: its own routes'
+ * `{ error: { code } }`, or better-auth's `{ code }` on /api/auth/* (backend #138).
+ */
+export async function errorCodeOf(response: APIResponse): Promise<string | undefined> {
+  const body = (await response.json().catch(() => ({}))) as {
+    code?: string;
+    error?: { code?: string };
+  };
+  return body.error?.code ?? body.code;
 }
 
 /**
- * Signs a new account up; the client keeps its session. Every account is new (src/accounts.ts),
- * so any refusal is a real error.
+ * Signs a new account up through better-auth (backend #138); the client keeps its session. Every
+ * account is new (src/accounts.ts), so any refusal is a real error. better-auth requires a
+ * `name`: the username, as the website sends it.
  */
 export async function signUpAccount(api: APIRequestContext, account: Account): Promise<void> {
-  const response = await api.post('/auth/signup', {
-    data: { username: account.username, email: account.email, password: account.password },
+  const { username, email, password } = account;
+  const response = await api.post('/api/auth/sign-up/email', {
+    data: { username, email, password, name: username },
   });
-  if (response.status() !== 201) {
+  if (response.status() !== 200) {
     throw new Error(
-      `Signing up ${account.username} failed: ${response.status()} ${await errorCode(response)}`,
+      `Signing up ${username} failed: ${response.status()} ${await errorCodeOf(response)}`,
     );
   }
 }

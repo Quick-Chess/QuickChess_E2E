@@ -10,7 +10,7 @@ const CLOSE = {
   AUTH_FAILED: 4401,
   NOT_A_PLAYER: 4403,
   NOT_FOUND: 4404,
-  TOKEN_EXPIRED: 4409,
+  SESSION_ENDED: 4409,
   GAME_ENDED: 4000,
 };
 
@@ -222,8 +222,8 @@ test('logging out closes the open game connection at once, and a new one is refu
   const { gameId, white, ws } = await game();
   await ws.white.move('e2e4', 1);
   const cookie = await white.cookie();
-  expect((await white.http.post('/auth/logout')).status()).toBe(204);
-  expect(await ws.white.closed).toEqual({ code: CLOSE.TOKEN_EXPIRED, reason: 'Signed out' });
+  expect((await white.http.post('/api/auth/sign-out')).status()).toBe(200);
+  expect(await ws.white.closed).toEqual({ code: CLOSE.SESSION_ENDED, reason: 'Signed out' });
   const again = await GameSocket.connect(gameId, { cookie });
   expect(await again.closed).toEqual({ code: CLOSE.AUTH_FAILED, reason: 'Not logged in' });
 });

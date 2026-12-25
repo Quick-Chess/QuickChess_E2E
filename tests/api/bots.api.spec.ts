@@ -118,3 +118,39 @@ test('takebacks in a bot game (backend #94): nothing to take back yet, then one 
   });
   ws.close();
 });
+
+test('no draw offers in a bot game (backend #185): all three draw messages are refused', async ({
+  newPlayer,
+}) => {
+  const player = await newPlayer();
+  const { gameId } = await body(await startBotGame(player, { level: 1, color: 'white' }));
+  const ws = await GameSocket.join(gameId, player);
+  await ws.move('e2e4', 2);
+
+  for (const type of ['offer_draw', 'accept_draw', 'decline_draw']) {
+    ws.send({ type });
+    await ws.nextError('NO_DRAW_IN_BOT_GAME');
+  }
+  // The game goes on: the next move is played and answered.
+  expect(await ws.move('d2d4', 4)).toMatchObject({ status: 'active', drawOffer: null });
+  ws.close();
+});
+
+test('a takeback back to the start (frontend #173): the position and the turn are the start again', async ({
+  newPlayer,
+}) => {
+  const player = await newPlayer();
+  const { gameId } = await body(await startBotGame(player, { level: 1, color: 'white' }));
+  const ws = await GameSocket.join(gameId, player);
+  await ws.move('b1c3', 2);
+  ws.send({ type: 'takeback' });
+  expect(await ws.nextState((g) => (g.takebacks ?? 0) === 1)).toMatchObject({
+    moves: [],
+    turn: 'white',
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+  });
+  // Playing again from there works, and the bot answers as at the start (e5).
+  const after = await ws.move('g1f3', 2);
+  expect(after?.moves.map((m) => m.san)).toEqual(['Nf3', 'e5']);
+  ws.close();
+});

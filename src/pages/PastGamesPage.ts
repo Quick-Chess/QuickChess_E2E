@@ -38,6 +38,8 @@ export class PastGamesPage {
         await this.page.reload();
       }
       await expect(heading).toBeVisible({ timeout: 2_000 });
+      // The heading shows even beside "Game not found": the board only once the game is loaded.
+      await expect(this.page.getByTestId('board')).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
   }
 
@@ -49,6 +51,28 @@ export class PastGamesPage {
       'aria-pressed',
       'true',
     );
+  }
+
+  /** Shows only games against people or the computer (or All again). */
+  async filterOpponent(label: 'All' | 'People' | 'Computer'): Promise<void> {
+    const group = this.page.getByRole('group', { name: 'Filter by opponent' });
+    await group.getByRole('button', { name: label, exact: true }).click();
+    await expect(group.getByRole('button', { name: label, exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  }
+
+  /** "Your record vs computer": counted bot games only (no assisted or aborted ones). */
+  async expectComputerRecord(record: { games: number; won: number; lost: number; drawn: number }) {
+    const card = this.page.locator('[aria-label="Your record vs computer"]');
+    const text = new RegExp(
+      `^vs computer\\s*${record.games}\\s*Games\\s*${record.won}\\s*Won\\s*${record.lost}\\s*Lost\\s*${record.drawn}\\s*Drawn$`,
+    );
+    await expect(async () => {
+      await this.page.goto('/past-games');
+      await expect(card).toHaveText(text, { timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
   }
 
   async expectGame(

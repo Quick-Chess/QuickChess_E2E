@@ -59,3 +59,29 @@ test('a game in progress, the game-over panel and the replay', async ({
   await white.pastGames.expectReplay(gameId, ['e4', 'e5']);
   await expectAccessible(white.page, testInfo, 'replay');
 });
+
+test('playing the computer: the setup, a bot game with a hint, the result and the analysis', async ({
+  extraPlayer,
+}, testInfo) => {
+  // Its own account: one game against the computer at a time per account.
+  const me = await extraPlayer();
+  await me.botSetup.goto();
+  await expectAccessible(me.page, testInfo, 'bot setup');
+
+  const gameId = await me.botSetup.startGame('Juno', 'White');
+  await me.game.useHint(3);
+  await expectAccessible(me.page, testInfo, 'bot game');
+
+  // Fool's mate: the bot mates (BOT_FAKE_LINE).
+  await me.game.play(['f2', 'f3']);
+  await me.game.expectPieceOn('e5', 'bP');
+  await me.game.play(['g2', 'g4']);
+  await me.game.expectResult('Juno wins', 'Checkmate');
+  await expectAccessible(me.page, testInfo, 'bot game over');
+
+  await me.page.goto(`/past-games/${gameId}`);
+  await me.pastGames.expectSavedGameOpen(gameId);
+  await me.analysis.openFromReplay(gameId);
+  await me.analysis.expectDone();
+  await expectAccessible(me.page, testInfo, 'analysis');
+});

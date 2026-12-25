@@ -204,6 +204,62 @@ export class GamePage {
     await expect(this.page.getByText(new RegExp(`^${colour} disconnected`))).toHaveCount(0);
   }
 
+  // ── Games against the computer (QuickChess_E2E#14) ─────────────────────────────────
+
+  /** The opponent's name above the board ("Juno · Level 3"). */
+  async expectOpponent(name: string): Promise<void> {
+    await expect(this.page.getByText(name, { exact: true }).first()).toBeVisible();
+  }
+
+  /** "Hint (3 left)". */
+  hintButton(): Locator {
+    return this.actions.getByRole('button', { name: /^Hint \(\d+ left\)/ });
+  }
+
+  /**
+   * Uses a hint on your move: the first one asks "Use a hint?" (the game then won't count);
+   * later ones don't (the game is already assisted). The hint is said in words.
+   */
+  async useHint(left: number): Promise<void> {
+    await this.expectYourMove();
+    await expect(this.hintButton()).toHaveAccessibleName(`Hint (${left} left)`);
+    await this.press(this.hintButton());
+    const question = this.page.getByRole('alertdialog', { name: 'Use a hint?' });
+    if (left === 3) {
+      await expect(question).toBeVisible();
+      await this.press(question.getByRole('button', { name: 'Use hint' }));
+    }
+    await expect(question).toBeHidden();
+    await expect(this.actions.getByText(/^Hint: /)).toBeVisible();
+    await expect(this.hintButton()).toHaveAccessibleName(`Hint (${left - 1} left)`);
+  }
+
+  /** Take back: on your turn, the computer's reply and your move. Shows the new count. */
+  async takeBack(count: number): Promise<void> {
+    await this.press(this.actions.getByRole('button', { name: /Take back/ }));
+    await expect(this.actions.getByText(`Takebacks: ${count}`)).toBeVisible();
+  }
+
+  /** The "Assisted" badge (takebacks or hints): the game won't count in the record. */
+  async expectAssisted(): Promise<void> {
+    await expect(this.page.getByText('Assisted', { exact: true }).first()).toBeVisible();
+  }
+
+  /** No draw offers against the computer (frontend #171, backend #185); Resign is there. */
+  async expectNoDrawOffer(): Promise<void> {
+    await expect(this.actions.getByRole('button', { name: 'Resign' })).toBeVisible();
+    await expect(this.page.getByRole('button', { name: 'Offer draw' })).toHaveCount(0);
+  }
+
+  /** The result panel's Play again: a new game with the same settings. Returns its id. */
+  async playAgain(previousId: string): Promise<string> {
+    await this.press(this.gameOver.getByRole('button', { name: /Play again/ }));
+    await expect(this.page).not.toHaveURL(new RegExp(`/game/${previousId}$`));
+    await expect(this.page).toHaveURL(GAME_URL);
+    await expect(this.board).toBeVisible();
+    return this.gameId();
+  }
+
   /** An error instead of the game (unknown id, game full, …). */
   async expectError(message: string): Promise<void> {
     await expect(this.page.getByText(message)).toBeVisible();

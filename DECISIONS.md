@@ -187,3 +187,27 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   `SESSION_ENDED`, as in the frontend and the backend.
 - The browser tests are unchanged: they sign in through the website, and `Header.logOut` waits for
   whichever sign-out route it calls.
+
+## Step 12 — Play vs computer in the browser (GitHub issue #14)
+
+- **Each bot test on its own account** (`extraPlayer()`): the backend allows one game against the
+  computer per account at a time, so the run's two shared accounts would collide. The one
+  exception is the phone test, the only bot game on the run's White.
+- **The fake engine's line, not a scripted engine per test:** `BOT_FAKE_LINE=e7e5,d8h4` (already
+  set for the API suite) mates with Fool's mate as Black and otherwise plays the first legal move
+  in alphabetical order (as White: a3). The player's moves in each test were checked against that
+  rule beforehand, so every reply is known.
+- **`MAX_BOT_GAMES=50` in `e2e.yml`:** the default (3) turned parallel tests away with "the
+  computer is busy".
+- **No draw scenario:** the maintainer removed draw offers from bot games (backend #185, frontend
+  #171); the tests check that the button is gone and the server refuses the messages.
+- **The flag-off case** (the lobby card hidden when `GET /bots` says `enabled: false`) is left to
+  the frontend's unit tests: CI runs one backend, with bot games on.
+- **Analysis with the real engine:** Stockfish's WebAssembly from the frontend's build, in
+  Chromium; Fool's mate is 5 positions, done in seconds. `serve-frontend.mjs` now sends `.wasm` as
+  `application/wasm`, as Amplify does.
+- **Accessibility scans wait for entry animations** (`a11y.ts`): the setup's character cards fade
+  in, and axe measuring them half-way reported contrast problems a player never sees. Endless
+  animations (spinners) are not waited for.
+- **Found by these tests:** a takeback back to an earlier move count brought the old move back on
+  the board (frontend #173, fixed there).

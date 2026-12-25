@@ -13,6 +13,18 @@ export async function expectAccessible(
   name: string,
   options: { include?: string; exclude?: string[] } = {},
 ): Promise<void> {
+  // Entry animations (fades) first: half-way through one, text is half transparent and axe
+  // measures a contrast the player never sees once it has finished (the bot setup's cards, #14).
+  // Endless ones (a spinner, the thinking dots) never finish: they are left running.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== 'running' ||
+          animation.effect?.getTiming().iterations === Infinity,
+      ),
+  );
   let builder = new AxeBuilder({ page }).withTags(TAGS);
   if (options.include) builder = builder.include(options.include);
   for (const selector of options.exclude ?? []) builder = builder.exclude(selector);

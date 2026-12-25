@@ -42,6 +42,8 @@ import { runAccount, throwawayAccount } from './accounts.ts';
 import { apiContext, signUpAccount } from './api.ts';
 import type { Move } from './chess.ts';
 import { config, storageStatePath, type Account, type Side } from './config.ts';
+import { AnalysisPage } from './pages/AnalysisPage.ts';
+import { BotSetupPage } from './pages/BotSetupPage.ts';
 import { GamePage } from './pages/GamePage.ts';
 import { Header } from './pages/Header.ts';
 import { LobbyPage } from './pages/LobbyPage.ts';
@@ -56,6 +58,8 @@ export class Player {
   readonly game: GamePage;
   readonly pastGames: PastGamesPage;
   readonly header: Header;
+  readonly botSetup: BotSetupPage;
+  readonly analysis: AnalysisPage;
 
   constructor(
     readonly page: Page,
@@ -70,6 +74,8 @@ export class Player {
     this.game = new GamePage(page, touch);
     this.pastGames = new PastGamesPage(page);
     this.header = new Header(page);
+    this.botSetup = new BotSetupPage(page);
+    this.analysis = new AnalysisPage(page);
   }
 
   get name(): string {

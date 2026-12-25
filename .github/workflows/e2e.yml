@@ -135,9 +135,11 @@ jobs:
           # BETTER_AUTH_*: required once the backend uses better-auth (Quick-Chess/QuickChess_Backend#130,
           # issue #12). BETTER_AUTH_URL is the backend as the browser sees it (through the HTTPS proxy).
           # Older backends ignore settings they don't know.
-          # Bot games with the fake engine (API suite, tests/api/bots.api.spec.ts): as Black it
+          # Bot games with the fake engine (API suite, tests/api/bots.api.spec.ts, and tests/bot-games.spec.ts): as Black it
           # answers 1. f3 with e5 and 2. g4 with Qh4#. A backend without bot games ignores these.
-          export BOT_GAMES_ENABLED=true BOT_ENGINE=fake BOT_FAKE_LINE=e7e5,d8h4
+          # MAX_BOT_GAMES: the browser tests (tests/bot-games.spec.ts, #14) play several bot games at once,
+          # each on its own account; the default (3) would turn some away as "the computer is busy".
+          export BOT_GAMES_ENABLED=true BOT_ENGINE=fake BOT_FAKE_LINE=e7e5,d8h4 MAX_BOT_GAMES=50
           # ADMIN_*: the default admin the backend creates at startup if missing, required since
           # Quick-Chess/QuickChess_Backend#133 (issue #30). Generated here, not secrets: no test signs in
           # as an admin, and a reusable workflow only sees the caller's secrets anyway. The first run

@@ -53,3 +53,27 @@ test('the lobby, Past games and Insights fit a phone screen', async ({ phones: {
   await iphone.page.goto('/lobby');
   await iphone.header.expectLoggedInAs(iphone.name);
 });
+
+test('playing the computer on a phone: the setup, tapping moves, the result and the analysis fit', async ({
+  phones: { android },
+}) => {
+  // The run's White account: the only test that plays the computer on it (one at a time).
+  await android.botSetup.goto();
+  await expectNoSidewaysScroll(android.page);
+  const gameId = await android.botSetup.startGame('Juno', 'White');
+  await expectNoSidewaysScroll(android.page);
+  await expect(android.game.actions).toHaveCSS('position', 'fixed');
+
+  const [f3, , g4] = FOOLS_MATE.moves;
+  await android.game.play(f3);
+  await android.game.expectPieceOn('e5', 'bP');
+  await android.game.play(g4);
+  await android.game.expectResult('Juno wins', 'Checkmate.');
+  await expectNoSidewaysScroll(android.page);
+
+  await android.page.goto(`/past-games/${gameId}`);
+  await android.pastGames.expectSavedGameOpen(gameId);
+  await android.analysis.openFromReplay(gameId);
+  await android.analysis.expectDone();
+  await expectNoSidewaysScroll(android.page);
+});

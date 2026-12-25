@@ -38,6 +38,8 @@ export class PastGamesPage {
         await this.page.reload();
       }
       await expect(heading).toBeVisible({ timeout: 2_000 });
+      // The heading shows even beside "Game not found": the board only once the game is loaded.
+      await expect(this.page.getByTestId('board')).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
   }
 

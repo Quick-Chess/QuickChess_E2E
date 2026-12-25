@@ -147,8 +147,7 @@ jobs:
           export ADMIN_USERNAME=e2e_admin ADMIN_EMAIL=e2e-admin@example.com \
             ADMIN_PASSWORD="$(openssl rand -hex 16)"
           export PORT=3000 MAX_LIVE_GAMES=200 USE_TEST_DATABASE=true \
-            CORS_ORIGINS="$FRONTEND_URL" ACCESS_TOKEN_TTL=15m REFRESH_TOKEN_TTL=7d \
-            JWT_SECRET="$(openssl rand -hex 32)" \
+            CORS_ORIGINS="$FRONTEND_URL" \
             BETTER_AUTH_SECRET="$(openssl rand -hex 32)" BETTER_AUTH_URL="$API_URL"
           nohup node dist/server.js > "$RUNNER_TEMP/backend.log" 2>&1 &
 

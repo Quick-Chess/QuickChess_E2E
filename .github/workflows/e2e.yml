@@ -2,7 +2,7 @@
 #
 #   One job, "End-to-end (Playwright)":
 #     1. checks out the three repositories at the given commits (default: main);
-#     2. starts the backend (shared test database, a fresh JWT secret per run) on :3000 and the
+#     2. starts the backend (shared test database, a fresh better-auth secret per run) on :3000 and the
 #        frontend's static build on :4173, both behind HTTPS (scripts/tls-proxy.mjs, a throwaway
 #        self-signed certificate) on :3443 and :4443, like production: https and wss, two origins
 #        of the same site. (WebKit sends the Secure session cookies only over HTTPS.)

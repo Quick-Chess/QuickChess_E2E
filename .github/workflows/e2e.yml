@@ -152,6 +152,10 @@ jobs:
           # in front of the backend add to X-Forwarded-For. 0: scripts/tls-proxy.mjs passes headers on
           # unchanged, so the backend ignores the header and uses the connected address.
           export TRUST_PROXY_HOPS=0
+          # Sign-in and sign-up limits per IP address (Quick-Chess/QuickChess_Backend#5, issue #49):
+          # read from X-Real-IP, which only nginx sets. Here every browser and API test shares one
+          # count, and the suite signs up an account for most tests, so both are set high.
+          export RATE_LIMIT_SIGN_IN=1000 RATE_LIMIT_SIGN_UP=1000
           export PORT=3000 MAX_LIVE_GAMES=200 USE_TEST_DATABASE=true \
             CORS_ORIGINS="$FRONTEND_URL" \
             BETTER_AUTH_SECRET="$(openssl rand -hex 32)" BETTER_AUTH_URL="$API_URL"

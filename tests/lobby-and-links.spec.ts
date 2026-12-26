@@ -1,10 +1,8 @@
 /** The lobby's game list, joining by id or link, and who may join. */
 import { expect, startGame, test } from '../src/fixtures.ts';
 
-// On hold for the switch to one game per player (backend #175): the lobby reads GET /me/games,
-// which becomes GET /me/game, so the old website shows no list with the new backend until
-// frontend #183. #62 turns it back on.
-test.fixme('your current games are listed in the lobby: waiting, then in progress', async ({
+// One game at most (backend #175): "Your current game", one card (frontend #183).
+test('your current game is in the lobby: waiting, then in progress; it opens the game', async ({
   white,
   black,
 }) => {
@@ -12,6 +10,7 @@ test.fixme('your current games are listed in the lobby: waiting, then in progres
   const gameId = await white.lobby.createGame('white');
 
   await white.lobby.goto();
+  await expect(white.page.getByRole('heading', { name: 'Your current game' })).toBeVisible();
   await expect(white.lobby.currentGame(gameId)).toContainText('Waiting for an opponent');
 
   await black.game.goto(gameId);

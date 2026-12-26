@@ -42,10 +42,8 @@ test('"Cancel game and leave" goes on to where you were going (the lobby)', asyn
   await white.lobby.expectOpen();
 });
 
-// On hold for the switch to one game per player (backend #175): coming back goes through the
-// lobby's list, which the old website can't show with the new backend (GET /me/games becomes
-// GET /me/game) until frontend #183. #62 turns it back on.
-test.fixme('leaving a game in play asks first; you can stay, or leave and come back', async ({
+// Coming back goes through the lobby's "Your current game" (one game per player, backend #175).
+test('leaving a game in play asks first; you can stay, or leave and come back', async ({
   white,
   black,
 }) => {
@@ -65,7 +63,7 @@ test.fixme('leaving a game in play asks first; you can stay, or leave and come b
   await white.lobby.expectOpen();
   await black.game.expectOpponentAway('White');
 
-  // Back from the lobby's list, within the minute.
+  // Back from the lobby's "Your current game", within the minute.
   await white.lobby.currentGame(gameId).click();
   await black.game.expectOpponentBack('White');
   await white.game.play(['g1', 'f3']);

@@ -61,10 +61,10 @@ export class BotSetupPage {
     return this.start();
   }
 
-  /** Start game refused: a game against the computer is already in progress. */
+  /** Start game refused: you already have a game (one per player, backend #175); a link to it. */
   async expectAlreadyPlaying(gameId: string): Promise<void> {
     await this.page.getByRole('button', { name: 'Start game' }).click();
-    await expect(this.page.getByRole('link', { name: 'Continue that game' })).toHaveAttribute(
+    await expect(this.page.getByRole('link', { name: 'Go to your game' })).toHaveAttribute(
       'href',
       `/game/${gameId}`,
     );

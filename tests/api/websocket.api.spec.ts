@@ -9,6 +9,8 @@ import { expect, test } from '../../src/api-fixtures.ts';
 const CLOSE = {
   AUTH_FAILED: 4401,
   NOT_FOUND: 4404,
+  /** Backend #201: a private game, to someone who isn't one of its players. */
+  GAME_PRIVATE: 4403,
   SESSION_ENDED: 4409,
   GAME_ENDED: 4000,
 };
@@ -27,15 +29,16 @@ test.describe('connections that are refused', () => {
     expect((await socket.closed).code).toBe(CLOSE.NOT_FOUND);
   });
 
-  // The same code as for no such game (backend #188): an id tells nobody else that a game exists.
-  test('someone else’s game: closed with 4404, nothing of the game sent', async ({
+  // 4404, the same code as for no such game (backend #188); 4403 GAME_PRIVATE once backend #201
+  // (public games) is merged. The follow-up keeps only 4403 (#57, #59).
+  test('someone else’s private game: closed, nothing of the game sent', async ({
     game,
     newPlayer,
   }) => {
     const { gameId } = await game();
     const stranger = await newPlayer();
     const socket = await GameSocket.connect(gameId, { cookie: await stranger.cookie() });
-    expect((await socket.closed).code).toBe(CLOSE.NOT_FOUND);
+    expect([CLOSE.NOT_FOUND, CLOSE.GAME_PRIVATE]).toContain((await socket.closed).code);
     expect(socket.received.filter((m) => m.type === 'game_state')).toEqual([]);
   });
 

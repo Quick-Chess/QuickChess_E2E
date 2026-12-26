@@ -8,7 +8,6 @@ import { expect, test } from '../../src/api-fixtures.ts';
 
 const CLOSE = {
   AUTH_FAILED: 4401,
-  NOT_A_PLAYER: 4403,
   NOT_FOUND: 4404,
   SESSION_ENDED: 4409,
   GAME_ENDED: 4000,
@@ -28,13 +27,15 @@ test.describe('connections that are refused', () => {
     expect((await socket.closed).code).toBe(CLOSE.NOT_FOUND);
   });
 
-  // 4403 before backend #188, 4404 after it; the follow-up keeps only 4404
-  // (Quick-Chess/QuickChess_E2E#52).
-  test('someone else’s game: closed, nothing of the game sent', async ({ game, newPlayer }) => {
+  // The same code as for no such game (backend #188): an id tells nobody else that a game exists.
+  test('someone else’s game: closed with 4404, nothing of the game sent', async ({
+    game,
+    newPlayer,
+  }) => {
     const { gameId } = await game();
     const stranger = await newPlayer();
     const socket = await GameSocket.connect(gameId, { cookie: await stranger.cookie() });
-    expect([CLOSE.NOT_A_PLAYER, CLOSE.NOT_FOUND]).toContain((await socket.closed).code);
+    expect((await socket.closed).code).toBe(CLOSE.NOT_FOUND);
     expect(socket.received.filter((m) => m.type === 'game_state')).toEqual([]);
   });
 

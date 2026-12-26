@@ -65,6 +65,9 @@ jobs:
       # The API suite's WebSockets go to the backend directly: Node's WebSocket can't skip the
       # throwaway certificate's check the way the browsers do (src/config.ts).
       WS_URL: ws://localhost:3000
+      # Spectators per public game (backend #201): low, so tests/api/spectators.api.spec.ts reaches
+      # the limit with three accounts. Read by the backend and the tests; older backends ignore it.
+      MAX_SPECTATORS_PER_GAME: 2
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - name: Check out the tests

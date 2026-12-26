@@ -1,0 +1,100 @@
+/**
+ * Public games, part 1 (backend #201, frontend #181, E2E #57): a third person watches a public
+ * game live, and a visitor to a waiting public game chooses Watch and then takes the seat. A
+ * private game: tests/lobby-and-links.spec.ts. Each test uses its own accounts (one game per
+ * player, backend #175).
+ */
+import { FOOLS_MATE } from '../src/chess.ts';
+import { expect, playMoves, test, type Player } from '../src/fixtures.ts';
+
+const WATCHING = 'You’re watching this game.';
+
+/**
+ * White creates a public game from the lobby; Black opens the link, which offers Join as player
+ * or Watch for a waiting public game, and joins.
+ */
+async function startPublicGame(white: Player, black: Player): Promise<string> {
+  await white.lobby.goto();
+  const gameId = await white.lobby.createGame('white', { public: true });
+  await white.game.expectWaitingForOpponent();
+  await black.page.goto(`/game/${gameId}`);
+  await black.page.getByRole('button', { name: 'Join as player' }).click();
+  await expect(black.game.board).toBeVisible();
+  await white.game.expectYourMove();
+  return gameId;
+}
+
+test('a third person watches a public game live to the end; the players see “1 watching”', async ({
+  white,
+  black,
+  extraPlayer,
+}) => {
+  const gameId = await startPublicGame(white, black);
+  const viewer = await extraPlayer();
+
+  await viewer.page.goto(`/game/${gameId}`);
+
+  await expect(viewer.page.getByText(WATCHING)).toBeVisible();
+  await expect(viewer.page.getByText('White to move.')).toBeVisible();
+  await expect(viewer.page.getByText(white.name)).toBeVisible();
+  await expect(viewer.page.getByText(black.name)).toBeVisible();
+  // Read-only: no game actions, no analysis, no seat to take.
+  await expect(viewer.game.actions).toHaveCount(0);
+  for (const name of [/Resign/, /Offer draw/, /Join as player/]) {
+    await expect(viewer.page.getByRole('button', { name })).toHaveCount(0);
+  }
+  await expect(viewer.page.getByRole('link', { name: /Analy/ })).toHaveCount(0);
+  // The players see how many watch, never who.
+  await expect(white.page.getByText('1 watching')).toBeVisible();
+  await expect(black.page.getByText('1 watching')).toBeVisible();
+  await expect(white.page.getByText(viewer.name)).toHaveCount(0);
+
+  await playMoves(white, black, FOOLS_MATE.moves);
+
+  await expect(viewer.page.getByText('Black won. Checkmate.')).toBeVisible();
+  await expect(viewer.page.getByRole('link', { name: 'Back to lobby' })).toBeVisible();
+  await black.game.expectResult('You won', 'Checkmate');
+});
+
+test('Flip board shows the game from Black’s side', async ({ white, black, extraPlayer }) => {
+  const gameId = await startPublicGame(white, black);
+  const viewer = await extraPlayer();
+  await viewer.page.goto(`/game/${gameId}`);
+  await expect(viewer.page.getByText(WATCHING)).toBeVisible();
+  const whiteBox = () => viewer.game.square('e1').boundingBox();
+  const blackBox = () => viewer.game.square('e8').boundingBox();
+  expect((await whiteBox())!.y).toBeGreaterThan((await blackBox())!.y); // White at the bottom
+
+  await viewer.page.getByRole('button', { name: 'Flip board' }).click();
+
+  await expect.poll(async () => (await whiteBox())!.y < (await blackBox())!.y).toBe(true);
+});
+
+test('a waiting public game: Watch first, then Join as player, and play', async ({
+  white,
+  extraPlayer,
+}) => {
+  await white.lobby.goto();
+  const gameId = await white.lobby.createGame('white', { public: true });
+  await white.game.expectWaitingForOpponent();
+  const visitor = await extraPlayer();
+
+  await visitor.page.goto(`/game/${gameId}`);
+  const choice = visitor.page.getByRole('heading', { name: 'Join or watch' });
+  await expect(choice).toBeVisible();
+  await expect(visitor.page.getByText(white.name)).toBeVisible();
+  await visitor.page.getByRole('button', { name: 'Watch' }).click();
+
+  await expect(visitor.page.getByText(WATCHING)).toBeVisible();
+  await expect(visitor.page.getByText('Waiting for an opponent.')).toBeVisible();
+  await expect(white.page.getByText('1 watching')).toBeVisible();
+
+  await visitor.page.getByRole('button', { name: 'Join as player' }).click();
+
+  // The same page becomes the player's: Black, White to move.
+  await expect(visitor.page.getByText(WATCHING)).toHaveCount(0);
+  await white.game.expectYourMove();
+  await white.game.play(['e2', 'e4']);
+  await visitor.game.play(['e7', 'e5']);
+  await white.game.expectYourMove();
+});

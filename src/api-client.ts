@@ -85,12 +85,13 @@ export async function getJson<T = Body>(player: ApiPlayer, path: string): Promis
   return body<T>(await player.http.get(path));
 }
 
-/** Creates a game as `color`; returns its id. */
+/** Creates a game as `color` (public or private: backend #201, private when not given); returns its id. */
 export async function createGame(
   player: ApiPlayer,
   color: 'white' | 'black' | 'random' = 'white',
+  visibility?: 'public' | 'private',
 ): Promise<string> {
-  const response = await player.http.post('/games', { data: { color } });
+  const response = await player.http.post('/games', { data: { color, visibility } });
   expect(response.status(), await response.text()).toBe(201);
   return (await body(response)).gameId;
 }
@@ -106,8 +107,16 @@ export async function expectError(response: APIResponse, status: number, code: s
 /** A message from the server (the protocol: backend src/websocket/protocol.ts). */
 export type ServerMessage =
   | { type: 'authenticated'; player: { name: string } }
-  | { type: 'game_state'; game: GameView; yourColor: 'white' | 'black' }
+  | {
+      type: 'game_state';
+      game: GameView;
+      /** A spectator of a public game (backend #201): no colour. Older servers send no role. */
+      role?: 'player' | 'spectator';
+      yourColor: 'white' | 'black' | null;
+    }
   | { type: 'opponent_presence'; connected: boolean }
+  | { type: 'spectators'; count: number }
+  | { type: 'hint'; from: string; to: string; hintsLeft: number }
   | { type: 'error'; code: string; message: string; details?: unknown };
 
 /** The parts of the game view the tests read. */
@@ -125,6 +134,9 @@ export interface GameView {
   firstMoveMsLeft: number | null;
   bot?: unknown;
   takebacks?: number;
+  /** Backend #201. */
+  visibility?: 'public' | 'private';
+  spectators?: number;
 }
 
 export interface Closed {
@@ -225,6 +237,25 @@ export class GameSocket {
         }
         this.listeners.add(done);
       });
+    }
+  }
+
+  /**
+   * A message of this type (and matching `where`) received at any time on this connection,
+   * waiting for it if it hasn't come yet; the order of other waits is left alone. For messages
+   * whose order around others isn't part of the protocol (e.g. 'spectators').
+   */
+  async seen<T extends ServerMessage['type']>(
+    type: T,
+    where: (message: Extract<ServerMessage, { type: T }>) => boolean = () => true,
+    timeoutMs = 10_000,
+  ): Promise<Extract<ServerMessage, { type: T }>> {
+    const saved = this.cursor;
+    this.cursor = 0;
+    try {
+      return await this.next(type, where, timeoutMs);
+    } finally {
+      this.cursor = saved;
     }
   }
 

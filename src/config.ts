@@ -16,6 +16,11 @@ const schema = z.object({
    * certificate's check the way the browsers do.
    */
   WS_URL: z.url().optional(),
+  /**
+   * The backend's MAX_SPECTATORS_PER_GAME, when the run sets it (CI: 2, e2e.yml), so the
+   * spectator limit test (#57) can reach it with a few accounts. Not set: that test is skipped.
+   */
+  MAX_SPECTATORS_PER_GAME: z.coerce.number().int().min(1).optional(),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -27,6 +32,7 @@ export const config = {
   frontendUrl: parsed.data.FRONTEND_URL.replace(/\/$/, ''),
   apiUrl: parsed.data.API_URL.replace(/\/$/, ''),
   wsUrl: (parsed.data.WS_URL ?? parsed.data.API_URL.replace(/^http/, 'ws')).replace(/\/$/, ''),
+  maxSpectatorsPerGame: parsed.data.MAX_SPECTATORS_PER_GAME,
 } as const;
 
 export type Side = 'white' | 'black';

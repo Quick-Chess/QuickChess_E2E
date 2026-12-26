@@ -62,12 +62,21 @@ test.describe('An invite link opened while logged out', () => {
   });
 });
 
-test('a third player opening a full game is turned away', async ({ white, black, extraPlayer }) => {
+// A private game (the default) being played says so to anyone else (backend #201, frontend
+// #181); before them it said "This game already has two players." A public one is watched:
+// tests/spectators.spec.ts.
+test('a third player opening a full private game is turned away: “This game is private.”', async ({
+  white,
+  black,
+  extraPlayer,
+}) => {
   const gameId = await startGame(white, black);
   const third = await extraPlayer();
 
   await third.page.goto(`/game/${gameId}`);
 
-  await third.game.expectError('This game already has two players.');
+  await expect(third.page.getByText('This game is private.')).toBeVisible();
+  await expect(third.page.getByRole('link', { name: 'Go to the lobby' })).toBeVisible();
+  await expect(third.game.board).toHaveCount(0);
   await white.game.expectYourMove(); // the game itself is untouched
 });

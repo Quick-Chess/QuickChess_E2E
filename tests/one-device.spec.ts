@@ -25,12 +25,13 @@ test('logging in on a second device mid-game: the first is told, the game goes o
   await black.game.expectYourMove();
 
   const phone = await secondDevice(white);
-  await phone.login.logIn(phone.account);
+  await phone.login.logInDuringGame(phone.account, gameId);
 
   // The first device: back to the login form, told why.
   await white.login.expectSignedInElsewhere();
 
-  // The game goes on: the phone opens it, Black moves, the phone answers.
+  // The game goes on: the phone opens it (frontend #163 opens it at login already), Black moves,
+  // the phone answers.
   await phone.game.goto(gameId);
   await phone.game.expectPieceOn('e4', 'wP');
   await black.game.play(OPENING[1]);

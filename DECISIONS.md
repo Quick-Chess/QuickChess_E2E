@@ -287,3 +287,12 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   passes on 8 workers (16 CPUs).
 - _Not taken:_ sharding across several CI jobs (each job builds both apps again; worth it only if
   the suite outgrows one runner).
+
+## Step 17 — Second-device login: accept landing in your game (GitHub issue #69, frontend #163)
+
+- Frontend #163 opens a player's own game after login instead of the lobby. The second device in
+  `one-device.spec.ts` logs in mid-game, so it lands on `/game/<id>`.
+- **`LoginPage.logInDuringGame(account, gameId)`** accepts the lobby or that game, so the suite
+  passes against the website before and after frontend #163 (as Steps 12 and 13 did for the
+  backend). `logIn` still waits for the lobby: accounts without a game land there either way.
+- **Follow-up** once frontend #163 is merged: only the game, and a check of the landing.

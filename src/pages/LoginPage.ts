@@ -24,6 +24,17 @@ export class LoginPage {
   }
 
   /**
+   * Logs in while the account has a game: lands in the lobby (the website before frontend #163)
+   * or in that game (after it: your game opens instead of the lobby). #69; a follow-up keeps only
+   * the game once frontend #163 is merged.
+   */
+  async logInDuringGame(account: Account, gameId: string): Promise<void> {
+    await this.goto();
+    await this.submit(account.username, account.password);
+    await expect(this.page).toHaveURL(new RegExp(`/(lobby|game/${gameId})$`));
+  }
+
+  /**
    * Signed out because the account signed in on another device (one device per account,
    * backend #163; frontend #143): the login form, saying so.
    */

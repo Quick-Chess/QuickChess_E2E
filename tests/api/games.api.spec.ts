@@ -46,8 +46,10 @@ async function errorWithoutRequestId(response: APIResponse) {
 }
 
 // A live game is for its players only (backend #188): anyone else gets the same 404 as for an
-// id with no live game, so an id tells nobody else that a game exists.
-test('a live game: its players read it with their colour; signed out 401; anyone else 404', async ({
+// id with no live game. Backend #201 (public games) answers a private game differently: a preview
+// of a waiting game (to join it), 403 GAME_PRIVATE for one being played. Until it is merged both
+// answers pass; the follow-up keeps only the new ones (#57, #59).
+test('a live game: its players read it with their colour; signed out 401; anyone else nothing of it', async ({
   newPlayer,
 }) => {
   const [white, black, stranger] = [await newPlayer(), await newPlayer(), await newPlayer()];
@@ -70,9 +72,18 @@ test('a live game: its players read it with their colour; signed out 401; anyone
 
   const unknown = await stranger.http.get(`/games/${UNKNOWN_ID}`);
   await expectError(unknown, 404, 'GAME_NOT_FOUND');
+  // Today: the same 404 as an unknown id. Backend #201: a preview, to join the empty seat.
+  // Either way, never the moves or the clock.
   const whileWaiting = await stranger.http.get(`/games/${gameId}`);
-  expect(whileWaiting.status()).toBe(404);
-  expect(await errorWithoutRequestId(whileWaiting)).toEqual(await errorWithoutRequestId(unknown));
+  const unknownError = await errorWithoutRequestId(unknown);
+  const allowedWhileWaiting: Record<number, unknown> = {
+    404: { error: { ...unknownError, requestId: expect.any(String) } },
+    200: expect.objectContaining({ role: 'visitor', canJoin: true, canWatch: false }),
+  };
+  const waitingBody = await body<Record<string, unknown>>(whileWaiting);
+  expect(waitingBody).toEqual(allowedWhileWaiting[whileWaiting.status()] ?? 'not 404 or 200');
+  expect(waitingBody).not.toHaveProperty('moves');
+  expect(waitingBody).not.toHaveProperty('clock');
 
   await black.http.post(`/games/${gameId}/join`);
   expect(await body(await white.http.get(`/games/${gameId}`))).toMatchObject({
@@ -83,9 +94,15 @@ test('a live game: its players read it with their colour; signed out 401; anyone
     status: 'active',
     yourColor: 'black',
   });
+  // Today: the same 404 as an unknown id. Backend #201: 403 GAME_PRIVATE.
   const whilePlayed = await stranger.http.get(`/games/${gameId}`);
-  expect(whilePlayed.status()).toBe(404);
-  expect(await errorWithoutRequestId(whilePlayed)).toEqual(await errorWithoutRequestId(unknown));
+  const allowedWhilePlayed: Record<number, unknown> = {
+    404: unknownError,
+    403: expect.objectContaining({ code: 'GAME_PRIVATE' }),
+  };
+  expect(await errorWithoutRequestId(whilePlayed)).toEqual(
+    allowedWhilePlayed[whilePlayed.status()] ?? 'not 404 or 403',
+  );
 
   await expectError(await stranger.http.get('/games/abc'), 400, 'VALIDATION_ERROR');
 });

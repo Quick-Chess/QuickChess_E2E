@@ -117,7 +117,9 @@ test('cancelling: only the creator, only before anyone joined; then the game is 
   // Someone else is told the same as for no such game (backend #188).
   await expectError(await other.http.delete(`/games/${waiting}`), 404, 'GAME_NOT_FOUND');
   expect((await creator.http.delete(`/games/${waiting}`)).status()).toBe(204);
-  await expectError(await other.http.get(`/games/${waiting}`), 404, 'GAME_NOT_FOUND');
+  // Gone: its creator, who could read it while it was live, now gets 404 (a stranger always
+  // would, backend #188).
+  await expectError(await creator.http.get(`/games/${waiting}`), 404, 'GAME_NOT_FOUND');
 
   const active = await createGame(creator);
   await other.http.post(`/games/${active}/join`);

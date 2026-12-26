@@ -1,4 +1,5 @@
-import { body, createGame, getJson, expectError, newHttpClient } from '../../src/api-client.ts';
+import { body, createGame, getJson, expectError } from '../../src/api-client.ts';
+import { errorCodeOf } from '../../src/api.ts';
 import { expect, test } from '../../src/api-fixtures.ts';
 
 /** Games over HTTP: create, view, join, cancel, and your current games. */
@@ -34,11 +35,15 @@ test('creating a game: your colour as asked, random by default; a bad colour is 
   );
 });
 
-test('anyone can look at a live game; unknown is 404, malformed is 400', async ({ newPlayer }) => {
+// Backend #188 closes this route to everyone but the game's players. Until it is merged this test
+// covers only what holds before and after it; the signed-out and stranger reads come in the
+// follow-up (Quick-Chess/QuickChess_E2E#52).
+test('its creator can look at a live game; unknown is 404, malformed is 400', async ({
+  newPlayer,
+}) => {
   const player = await newPlayer();
   const gameId = await createGame(player);
-  const anonymous = await newHttpClient();
-  const view = await anonymous.get(`/games/${gameId}`);
+  const view = await player.http.get(`/games/${gameId}`);
   expect(view.status()).toBe(200);
   expect(await view.json()).toMatchObject({
     gameId,
@@ -47,9 +52,8 @@ test('anyone can look at a live game; unknown is 404, malformed is 400', async (
     black: null,
     moves: [],
   });
-  await expectError(await anonymous.get(`/games/${UNKNOWN_ID}`), 404, 'GAME_NOT_FOUND');
-  await expectError(await anonymous.get('/games/abc'), 400, 'VALIDATION_ERROR');
-  await anonymous.dispose();
+  await expectError(await player.http.get(`/games/${UNKNOWN_ID}`), 404, 'GAME_NOT_FOUND');
+  await expectError(await player.http.get('/games/abc'), 400, 'VALIDATION_ERROR');
 });
 
 test('joining: the empty seat; your own game again is fine; a third player is 409 GAME_FULL', async ({
@@ -79,7 +83,11 @@ test('cancelling: only the creator, only before anyone joined; then the game is 
 }) => {
   const [creator, other] = [await newPlayer(), await newPlayer()];
   const waiting = await createGame(creator);
-  await expectError(await other.http.delete(`/games/${waiting}`), 403, 'NOT_A_PLAYER');
+  // 403 NOT_A_PLAYER before backend #188, 404 GAME_NOT_FOUND after it; the follow-up keeps only
+  // the 404 (Quick-Chess/QuickChess_E2E#52).
+  const refused = await other.http.delete(`/games/${waiting}`);
+  expect([403, 404]).toContain(refused.status());
+  expect(['NOT_A_PLAYER', 'GAME_NOT_FOUND']).toContain(await errorCodeOf(refused));
   expect((await creator.http.delete(`/games/${waiting}`)).status()).toBe(204);
   await expectError(await other.http.get(`/games/${waiting}`), 404, 'GAME_NOT_FOUND');
 

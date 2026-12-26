@@ -14,7 +14,7 @@
 | `src/api-fixtures.ts`   | The API suite's `test`: `newPlayer()`, `openSocket()`, `game()` (two new players, an active game, both connected). Everything is closed after the test.                                                                                                                                                                                                                                                                                                                                    |
 | `src/api.ts`            | The backend API, for setup only (accounts, health).                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `src/config.ts`         | Settings from the environment, checked once.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `tests/global.setup.ts` | Before every run: the API is up; the accounts exist; their sessions are saved.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `tests/global.setup.ts` | Before every run: the API is up and reaches its database.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ```ts
 import { FOOLS_MATE } from '../src/chess.ts';
@@ -49,20 +49,17 @@ log in through the form.
 - **Never sleep.** No `waitForTimeout` (lint error). Wait for a state: `expect(…).toBeVisible()`,
   `expect.poll`, `expect(async () => …).toPass()` for things saved in the background
   (Past games).
-- **Each test plays its own game** and finds it by its id, never "the newest game": tests run in
-  parallel on the run's two accounts.
-- **Never sign in to the run's two accounts, and don't log their saved session out.** One device
-  per account (backend PR #163): a sign-in ends the account's other sessions, so a test signing
-  in as the run's White would sign out the saved session of every other test (their games close
-  with "Signed in on another device"). Tests that sign in or out use `signedIn: false`, which
-  puts them on throwaway accounts of their own. A new scenario that needs another player uses
-  `extraPlayer()` or `throwawayAccount()`. A test of the one-device rule itself uses
+- **Each test plays on accounts of its own** (`white`, `black`, `phones`, `extraPlayer()`: signed
+  up when the test starts, docs/test-accounts.md), and finds its game by its id. One game per
+  player (backend #175): within a test, a player can't start a second game while the first is
+  waiting or being played; finish or cancel it first, or use another player. Tests that sign in
+  or out use `signedIn: false` (the players start logged out). A test of the one-device rule uses
   `secondDevice(player)` with `signedIn: false` (`one-device.spec.ts`).
 - **Assert inside page objects** with `expect…` methods, so tests read like the steps a player
   takes, and failures point at the screen that broke.
-- **Counting something** ("Your record", a number of games): use two `extraPlayer()` accounts, never the shared two, which other tests and runs play on at the same time.
-- **Accounts beyond the two:** use `extraPlayer()` or `throwawayAccount()` (`e2etmp_…`, removed by the
-  nightly cleanup). Never add fixed accounts: every run makes its own (docs/test-accounts.md).
+- **Accounts beyond White and Black:** use `extraPlayer()` or `throwawayAccount()` (`e2etmp_…`,
+  removed by the nightly cleanup). Never add fixed accounts: every test makes its own
+  (docs/test-accounts.md).
 - **New screen?** Add it to `accessibility.spec.ts` and, if players use it on phones, to
   `mobile.spec.ts`.
 - **New P0 flow?** Add it here, and the frontend or backend change that needs it gets tested on

@@ -4,7 +4,6 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
-.auth/
 # Local settings (passwords for the test accounts)
 .env
 .env.*

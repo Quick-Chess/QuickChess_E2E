@@ -6,8 +6,7 @@
  * the first legal move in alphabetical order (a2a3, a7a5, …). So as Black it answers 1. f3 with
  * e5 and 2. g4 with Qh4#, and as White it opens with a3. Hints come from the same fake engine.
  *
- * One game against the computer at a time per account: every test here plays on its own
- * throwaway account (extraPlayer), never on the run's two shared accounts.
+ * Every test here plays on a throwaway account of its own (extraPlayer).
  *
  * Analysis (frontend #130) uses the real Stockfish in the browser (WebAssembly, from the
  * frontend's build): Fool's mate has 5 positions, a few seconds.
@@ -140,7 +139,10 @@ test('hints: the first asks, three per game, then none left; the game is assiste
   await expect(me.game.gameOver).toContainText('Assisted game: not counted (played with 3 hints)');
 });
 
-test('already in a game against the computer: the lobby and the setup lead back to it', async ({
+// On hold for the switch to one game per player (backend #175): the Continue links read
+// GET /me/games and BOT_GAME_LIMIT, which become GET /me/game and GAME_IN_PROGRESS, so the old
+// website can't show them with the new backend until frontend #183. #62 turns it back on.
+test.fixme('already in a game against the computer: the lobby and the setup lead back to it', async ({
   extraPlayer,
 }) => {
   const me = await extraPlayer();

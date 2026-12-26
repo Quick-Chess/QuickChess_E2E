@@ -16,11 +16,11 @@
  * BLACK_BROWSER=chromium|webkit runs Black in another browser instead (still its own browser,
  * not just another context): for machines where Firefox can't start. CI always uses Firefox.
  *
- * By default White and Black are this run's two accounts, logged in from the sessions saved by
- * tests/global.setup.ts (src/accounts.ts). A test that exercises the login form itself uses
- * `test.use({ signedIn: false })`: then each player is on a new throwaway account of its own,
- * logged out. One device per account (backend PR #163): signing in to the run's accounts would
- * sign out the saved session every other test of the run is using.
+ * White and Black are accounts of this test alone, signed up when the test starts and logged in
+ * (src/accounts.ts): one device per account (backend PR #163) and one game per player (backend
+ * #175) mean two tests can never share an account. The phones use the same two (Android is
+ * White's, the iPhone Black's). A test that exercises the login form itself uses
+ * `test.use({ signedIn: false })`: then the players start logged out.
  *
  * Traces: Playwright traces every context made during a test, these included ("trace" in
  * playwright.config.ts: kept when a test fails). Videos are recorded per player and attached when
@@ -38,10 +38,10 @@ import {
   type Page,
   type TestInfo,
 } from '@playwright/test';
-import { runAccount, throwawayAccount } from './accounts.ts';
+import { playerAccount, throwawayAccount } from './accounts.ts';
 import { apiContext, signUpAccount } from './api.ts';
 import type { Move } from './chess.ts';
-import { config, storageStatePath, type Account, type Side } from './config.ts';
+import { config, type Account, type Side } from './config.ts';
 import { AnalysisPage } from './pages/AnalysisPage.ts';
 import { BotSetupPage } from './pages/BotSetupPage.ts';
 import { GamePage } from './pages/GamePage.ts';
@@ -84,14 +84,19 @@ export class Player {
 }
 
 interface Options {
-  /**
-   * Start logged in on this run's accounts (default), or logged out on new throwaway
-   * accounts, for tests that sign in themselves.
-   */
+  /** Start logged in (default), or logged out, for tests that sign in themselves. */
   signedIn: boolean;
 }
 
+/** An account signed up for one test, and its saved session when the test starts logged in. */
+interface TestAccount {
+  account: Account;
+  storageState?: string;
+}
+
 interface Fixtures {
+  /** This test's White or Black, signed up on first use; `white` and the Android phone share White's. */
+  sideAccount: (side: Side) => Promise<TestAccount>;
   white: Player;
   black: Player;
   phones: { android: Player; iphone: Player };
@@ -159,25 +164,38 @@ async function closePlayer({ context, label }: Opened, testInfo: TestInfo): Prom
 
 export { throwawayAccount } from './accounts.ts';
 
-const sessionOf = (side: Side, signedIn: boolean) =>
-  signedIn ? storageStatePath(side) : undefined;
-
 /**
- * The account a player uses: this run's account (signed in by the setup), or for a test
- * that signs in itself a new throwaway account. It exists (signed up here) but the session the
- * sign-up made is dropped, so the player starts logged out.
+ * Signs up a new account for one side of a test. Logged in: the session the sign-up made is saved
+ * for the player's browser. Logged out (a test that signs in itself): a throwaway account, and
+ * the session is dropped.
  */
-async function accountFor(side: Side, signedIn: boolean): Promise<Account> {
-  if (signedIn) return runAccount(side);
-  const account = throwawayAccount(side);
+async function signUpFor(side: Side, signedIn: boolean, testInfo: TestInfo): Promise<TestAccount> {
+  const account = signedIn ? playerAccount(side) : throwawayAccount(side);
   const api = await apiContext();
   await signUpAccount(api, account);
+  let storageState: string | undefined;
+  if (signedIn) {
+    storageState = testInfo.outputPath(`session-${side}.json`);
+    await api.storageState({ path: storageState });
+  }
   await api.dispose();
-  return account;
+  return { account, storageState };
 }
 
 export const test = base.extend<Fixtures & Options, WorkerFixtures>({
   signedIn: [true, { option: true }],
+
+  sideAccount: async ({ signedIn }, use, testInfo) => {
+    const made = new Map<Side, Promise<TestAccount>>();
+    await use((side) => {
+      let account = made.get(side);
+      if (!account) {
+        account = signUpFor(side, signedIn, testInfo);
+        made.set(side, account);
+      }
+      return account;
+    });
+  },
 
   firefoxBrowser: [
     // eslint-disable-next-line no-empty-pattern -- Playwright needs the destructuring form
@@ -205,50 +223,31 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     { scope: 'worker' },
   ],
 
-  white: async ({ browser, signedIn }, use, testInfo) => {
-    const opened = await openPlayer(
-      browser,
-      await accountFor('white', signedIn),
-      'white',
-      testInfo,
-      {
-        storageState: sessionOf('white', signedIn),
-      },
-    );
+  white: async ({ browser, sideAccount }, use, testInfo) => {
+    const { account, storageState } = await sideAccount('white');
+    const opened = await openPlayer(browser, account, 'white', testInfo, { storageState });
     await use(opened.player);
     await closePlayer(opened, testInfo);
   },
 
-  black: async ({ firefoxBrowser, signedIn }, use, testInfo) => {
-    const account = await accountFor('black', signedIn);
-    const opened = await openPlayer(firefoxBrowser, account, 'black', testInfo, {
-      storageState: sessionOf('black', signedIn),
+  black: async ({ firefoxBrowser, sideAccount }, use, testInfo) => {
+    const { account, storageState } = await sideAccount('black');
+    const opened = await openPlayer(firefoxBrowser, account, 'black', testInfo, { storageState });
+    await use(opened.player);
+    await closePlayer(opened, testInfo);
+  },
+
+  phones: async ({ browser, webkitBrowser, sideAccount }, use, testInfo) => {
+    const white = await sideAccount('white');
+    const android = await openPlayer(browser, white.account, 'android', testInfo, {
+      storageState: white.storageState,
+      device: phone('Pixel 7'),
     });
-    await use(opened.player);
-    await closePlayer(opened, testInfo);
-  },
-
-  phones: async ({ browser, webkitBrowser, signedIn }, use, testInfo) => {
-    const android = await openPlayer(
-      browser,
-      await accountFor('white', signedIn),
-      'android',
-      testInfo,
-      {
-        storageState: sessionOf('white', signedIn),
-        device: phone('Pixel 7'),
-      },
-    );
-    const iphone = await openPlayer(
-      webkitBrowser,
-      await accountFor('black', signedIn),
-      'iphone',
-      testInfo,
-      {
-        storageState: sessionOf('black', signedIn),
-        device: phone('iPhone 15'),
-      },
-    );
+    const black = await sideAccount('black');
+    const iphone = await openPlayer(webkitBrowser, black.account, 'iphone', testInfo, {
+      storageState: black.storageState,
+      device: phone('iPhone 15'),
+    });
     await use({ android: android.player, iphone: iphone.player });
     await closePlayer(android, testInfo);
     await closePlayer(iphone, testInfo);

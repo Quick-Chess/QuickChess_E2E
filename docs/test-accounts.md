@@ -2,22 +2,29 @@
 
 [← README](../README.md)
 
-Every run plays with **its own two accounts**, made for that run on the shared test database
-(GitHub issue #22):
+Every test plays with **accounts of its own**, signed up when it starts on the shared test
+database (GitHub issues #22, #61):
 
-| Account           | Plays            | Made by                                                                      |
-| ----------------- | ---------------- | ---------------------------------------------------------------------------- |
-| `e2etmp_w_…`      | White (Chromium) | the setup (`tests/global.setup.ts`), once per run                            |
-| `e2etmp_b_…`      | Black (Firefox)  | the setup, once per run                                                      |
-| `e2etmp_…` (more) | anyone else      | the test that needs them (`extraPlayer()`, `signedIn: false`, sign-up tests) |
+| Account           | Plays                                          | Made by                                                                      |
+| ----------------- | ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| `e2etmp_w_…`      | White (Chromium, or the Android phone)         | the `white` / `phones` fixture, when the test starts (`src/fixtures.ts`)     |
+| `e2etmp_b_…`      | Black (Firefox, or the iPhone)                 | the `black` / `phones` fixture, when the test starts                         |
+| `e2etmp_…` (more) | anyone else, and players that start logged out | the test that needs them (`extraPlayer()`, `signedIn: false`, sign-up tests) |
+| `e2etmp_…`        | the API suite's players                        | `newPlayer()` / `game()` (`src/api-fixtures.ts`)                             |
 
-- **Why per run:** one device per account (backend PR #163). A sign-in ends the account's other
-  sessions, so two runs signed in to one account at once (a frontend and a backend pull request)
-  would sign each other out mid-game.
-- **Signed up, never logged into again:** the setup signs each account up through the API and
-  saves the account and its session in `.auth/` (not committed). Every test of the run reuses
-  that session; none signs in to these two accounts again.
-- **Passwords:** random, made per run, kept only in `.auth/`. No secrets to set.
+- **Why per test:**
+  - one device per account (backend PR #163): a sign-in ends the account's other sessions, so a
+    test or run signing in to a shared account would sign the others out mid-game;
+  - one game per player (backend #175): two tests playing on one account at once would be refused
+    ("you already have a game").
+- **Signed up, then logged in from the sign-up's session:** the fixture signs the account up
+  through the API and opens the player's browser with that session (saved in the test's output
+  folder). A test that exercises the login form uses `signedIn: false` and starts logged out.
+- **Names:** White and Black have 15 characters (`e2etmp_w_` + 6), an everyday username length;
+  the pages are checked for fit on phones with them. The longest names (30) are frontend #146.
+- **Passwords:** random, made per test. No secrets to set.
+- **How many:** about two sign-ups per browser test and a few per API test, about 250 a run. CI
+  allows 1000 an hour (`RATE_LIMIT_SIGN_UP` in `e2e.yml`).
 - **Deleted by the nightly cleanup** like all test data: the test database deletes accounts older
   than 7 days (backend #117).
 - **Never personal:** the test database is public.

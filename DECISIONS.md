@@ -211,3 +211,26 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   animations (spinners) are not waited for.
 - **Found by these tests:** a takeback back to an earlier move count brought the old move back on
   the board (frontend #173, fixed there).
+
+## Step 13 — Own accounts per test; tests for before and after one game per player (GitHub issue #61, backend #175)
+
+- **Every test signs up its own White and Black** (`sideAccount` in `src/fixtures.ts`, made on
+  first use and shared by `white` and the Android phone, `black` and the iPhone) instead of the
+  run's two accounts of Step 6. Backend #175 allows one game per player: tests running in
+  parallel on the same two accounts would be refused ("you already have a game"), and a test
+  that leaves a waiting game behind would block the next one. The setup keeps only "the backend
+  is ready"; `.auth/` is gone (each session is saved in the test's output folder).
+- **The same 15-character names** (`e2etmp_w_…`, `e2etmp_b_…`), so the phone layout checks see
+  the same names as before.
+- **About 250 sign-ups a run** (two per browser test, the API suite's own), under CI's
+  `RATE_LIMIT_SIGN_UP=1000` an hour.
+- **API tests that pass before and after backend #175:** the colour test creates each game with a
+  new player; the bots test accepts `BOT_GAME_LIMIT` or `GAME_IN_PROGRESS`; the `/me/games` test
+  is removed (the route becomes `GET /me/game`, one game or `null`), and #62 adds its test.
+- **Three browser tests on hold** (`test.fixme`): the lobby's list, coming back from it, and the
+  bot page's Continue links. The backend PR's End-to-end check runs the frontend's `main`, which
+  reads `GET /me/games` and `BOT_GAME_LIMIT`; with the new backend it hides them until frontend
+  #183. #62 turns the three back on with the new answers.
+- _Not taken:_ the browser tests one at a time (much slower, and a waiting game left behind still
+  blocks the next test for up to a minute); a frontend that accepts both answers first (temporary
+  code in the app and one more frontend PR). User's call.

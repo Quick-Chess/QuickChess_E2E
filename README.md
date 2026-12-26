@@ -69,7 +69,7 @@ at **https://quick-chess.github.io/QuickChess_E2E/**. Details:
 ```bash
 npm ci
 npm run browsers:install      # Chromium, Firefox and WebKit
-cp .env.example .env          # passwords for two test accounts (see the file)
+cp .env.example .env          # only if the apps run elsewhere than the defaults
 npm test                      # the apps must be running: docs/running-locally.md
 npx playwright test --project=api   # only the API suite (no browsers needed)
 npm run report                # the last HTML report
@@ -81,7 +81,7 @@ npm run report                # the last HTML report
 ## Docs
 
 - [Running locally](docs/running-locally.md): starting the apps, Windows notes, debugging.
-- [Test accounts](docs/test-accounts.md): every run signs up its own two accounts; no secrets.
+- [Test accounts](docs/test-accounts.md): every test signs up its own accounts; no secrets.
 - [Writing tests](docs/writing-tests.md): fixtures, page objects, rules for stable tests.
 - [AGENTS.md](AGENTS.md): the repository in one page, for contributors and AI assistants.
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [DECISIONS.md](DECISIONS.md).

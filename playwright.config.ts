@@ -3,8 +3,8 @@
  * them; locally: docs/running-locally.md). Settings come from src/config.ts.
  *
  * Projects:
- *   setup  tests/global.setup.ts: the API is up; the two test accounts exist (created on the
- *          first run) and their sessions are saved for the tests.
+ *   setup  tests/global.setup.ts: the API is up and reaches its database. Accounts are made by
+ *          each test (src/accounts.ts).
  *   e2e    every *.spec.ts, after setup. White plays in Chromium, Black in Firefox
  *          (src/fixtures.ts).
  *   api    tests/api/*.api.spec.ts: the HTTP API and the WebSocket protocol, no browser
@@ -19,7 +19,7 @@ const CI = Boolean(process.env.CI);
 export default defineConfig({
   testDir: 'tests',
   outputDir: 'test-results',
-  // Each test plays its own game; the same two accounts can play several games at once.
+  // Each test plays its own game on accounts of its own (one game per player, backend #175).
   fullyParallel: true,
   workers: CI ? 2 : undefined,
   forbidOnly: CI,

@@ -1,7 +1,10 @@
 /** The lobby's game list, joining by id or link, and who may join. */
 import { expect, startGame, test } from '../src/fixtures.ts';
 
-test('your current games are listed in the lobby: waiting, then in progress', async ({
+// On hold for the switch to one game per player (backend #175): the lobby reads GET /me/games,
+// which becomes GET /me/game, so the old website shows no list with the new backend until
+// frontend #183. #62 turns it back on.
+test.fixme('your current games are listed in the lobby: waiting, then in progress', async ({
   white,
   black,
 }) => {

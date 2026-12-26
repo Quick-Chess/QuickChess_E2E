@@ -46,7 +46,7 @@ cp .env.example .env    # only if the apps run elsewhere than the defaults
 npm test
 ```
 
-No accounts to set up: every run signs up its own two players (docs/test-accounts.md).
+No accounts to set up: every test signs up its own players (docs/test-accounts.md).
 
 | Command                                 | What                                                       |
 | --------------------------------------- | ---------------------------------------------------------- |

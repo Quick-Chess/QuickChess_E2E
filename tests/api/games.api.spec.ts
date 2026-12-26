@@ -1,8 +1,8 @@
 import type { APIResponse } from '@playwright/test';
-import { body, createGame, getJson, expectError, newHttpClient } from '../../src/api-client.ts';
+import { body, createGame, expectError, newHttpClient } from '../../src/api-client.ts';
 import { expect, test } from '../../src/api-fixtures.ts';
 
-/** Games over HTTP: create, read (its players only), join, cancel, and your current games. */
+/** Games over HTTP: create, read (its players only), join, cancel. */
 
 const GAME_ID = /^[A-Za-z0-9]{8}$/;
 /** Well-formed, but no such game. */
@@ -11,8 +11,9 @@ const UNKNOWN_ID = 'Zxcvbnmz';
 test('creating a game: your colour as asked, random by default; a bad colour is 400', async ({
   newPlayer,
 }) => {
-  const player = await newPlayer();
+  // A new player for each game: one game per player (backend #175).
   for (const color of ['white', 'black'] as const) {
+    const player = await newPlayer();
     const response = await player.http.post('/games', { data: { color } });
     expect(response.status()).toBe(201);
     const game = await body(response);
@@ -24,10 +25,12 @@ test('creating a game: your colour as asked, random by default; a bad colour is 
     expect(game.gameId).toMatch(GAME_ID);
   }
   for (const data of [{ color: 'random' }, undefined]) {
+    const player = await newPlayer();
     const response = await player.http.post('/games', { data });
     expect(response.status()).toBe(201);
     expect(['white', 'black']).toContain((await body(response)).yourColor);
   }
+  const player = await newPlayer();
   await expectError(
     await player.http.post('/games', { data: { color: 'red' } }),
     400,
@@ -126,17 +129,5 @@ test('cancelling: only the creator, only before anyone joined; then the game is 
   await expectError(await creator.http.delete(`/games/${active}`), 409, 'GAME_NOT_WAITING');
 });
 
-test('GET /me/games lists your games waiting or in progress, not other people’s', async ({
-  newPlayer,
-}) => {
-  const [alice, bob, carol] = [await newPlayer(), await newPlayer(), await newPlayer()];
-  const waiting = await createGame(alice, 'white');
-  const playing = await createGame(alice, 'black');
-  await bob.http.post(`/games/${playing}/join`);
-
-  const mine = await getJson<{ gameId: string }[]>(alice, '/me/games');
-  expect(mine.map((game) => game.gameId).sort()).toEqual([waiting, playing].sort());
-  const bobs = await getJson<{ gameId: string }[]>(bob, '/me/games');
-  expect(bobs.map((game) => game.gameId)).toEqual([playing]);
-  expect(await getJson(carol, '/me/games')).toEqual([]);
-});
+// The test of your current games (GET /me/games, a list) is removed here: backend #175 makes it
+// GET /me/game, one game or null. #62 adds the test for the new route.

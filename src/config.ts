@@ -1,6 +1,6 @@
 /**
  * Settings, from the environment (CI: the workflow; locally: .env). Checked once, so a bad value
- * fails with a clear message. The test accounts are made per run (src/accounts.ts).
+ * fails with a clear message. The test accounts are made by each test (src/accounts.ts).
  */
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
@@ -37,6 +37,3 @@ export interface Account {
   password: string;
   email: string;
 }
-
-/** Where each account's logged-in browser state is kept between the setup and the tests. */
-export const storageStatePath = (side: Side) => `.auth/${side}.json`;

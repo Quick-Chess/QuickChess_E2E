@@ -32,13 +32,14 @@ accessibility scan.
 
 ```
 playwright.config.ts   projects: setup → e2e; retries and reporters for CI
-src/config.ts          settings from the environment (zod); the two accounts
-src/api.ts             backend API for setup only: ensureAccount (login, or sign up once), health
+src/config.ts          settings from the environment (zod)
+src/accounts.ts        new throwaway accounts (playerAccount, throwawayAccount)
+src/api.ts             backend API for setup only: signUpAccount, health
 src/fixtures.ts        test + white/black players (own browsers), phones, extraPlayer(), secondDevice(), startGame()
 src/a11y.ts            expectAccessible (axe-core), expectNoSidewaysScroll
 src/pages/             page objects (BotSetupPage, AnalysisPage for #14); expect…() methods assert
 src/chess.ts           move sequences (FOOLS_MATE, OPENING)
-tests/                 global.setup.ts, *.spec.ts
+tests/                 global.setup.ts (the backend is ready), *.spec.ts
 scripts/               serve-frontend.mjs (Amplify-like static server), summary.mjs (CI summary),
                        report-site.mjs (the report home page), tls-proxy.mjs (HTTPS in CI)
 .github/workflows/     e2e.yml (reusable: builds both apps, runs, uploads the report site), pr-checks.yml,
@@ -49,12 +50,11 @@ scripts/               serve-frontend.mjs (Amplify-like static server), summary.
 
 - Tests act and assert like a player: roles and labels, the visible text. No sleeps
   (`waitForTimeout` is a lint error); wait for states. Details: docs/writing-tests.md.
-- Each test plays **its own game** and finds it by id: tests run in parallel on the run's two
-  accounts.
-- Never sign in to the run's two accounts, or log their saved session out (one device per account:
-  it would sign out every other test). Tests that sign in or out use `signedIn: false`.
+- Each test plays **its own game on accounts of its own** (signed up when it starts) and finds the
+  game by id: one device per account and one game per player (backend #163, #175) rule out
+  sharing. Tests that sign in or out use `signedIn: false`.
 - The API is for setup only, never to fake a player's action.
-- Accounts: every run signs up its own (`src/accounts.ts`, docs/test-accounts.md); no secrets.
+- Accounts: every test signs up its own (`src/accounts.ts`, docs/test-accounts.md); no secrets.
   Never commit `.env`. The test database is public: fake data only.
 - Comments and docs in plain English explaining why; record design choices in DECISIONS.md.
 

@@ -257,6 +257,24 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
 - **Checked locally** against the two PRs: the whole suite passed (the iPhone on Chromium: this
   machine's WebKit lacks system libraries), and the new tests 3 times in a row.
 
+## Step 15 — One game per player: tests for the new answers, the three tests back on (GitHub issue #62, backend #175, frontend #183)
+
+- **`tests/api/one-game.api.spec.ts`:** `409 GAME_IN_PROGRESS` (with `details: { gameId, status }`)
+  for create, join and a bot game while you have a game, waiting or being played, against a
+  person or the computer; your game is untouched; your own link still opens it; free again after
+  a resignation or a cancel; `GET /me/game` (null, waiting, active, never someone else's, null
+  after the end; `/me/games` is gone).
+- **The join order as built:** your own game, then another game, then the seats. So a player
+  with a game who opens a full game gets `GAME_IN_PROGRESS`, not `GAME_FULL` (backend #175's
+  review changed the order #62 first described).
+- **`bots.api.spec.ts`** expects only `GAME_IN_PROGRESS`, with the bot game's id and status;
+  **`auth.api.spec.ts`** checks `/me/game` without a session.
+- **The three tests of Step 13 are back on:** the lobby's "Your current game" (one card, frontend
+  #183), leaving a game in play and coming back through it, and the bot setup's refusal, now
+  **Go to your game**. No `test.fixme`, `BOT_GAME_LIMIT` or `/me/games` is left.
+- **Checked locally** against both apps' `main`: the whole suite passed (133, nothing skipped),
+  and the changed files 3 times in a row.
+
 ## Step 16 — 4 workers in CI (GitHub issue #67)
 
 - **`workers: CI ? 4 : undefined`** (was 2). The suite has grown to about 133 tests, every test

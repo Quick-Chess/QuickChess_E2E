@@ -256,3 +256,16 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   (part 2, #58).
 - **Checked locally** against the two PRs: the whole suite passed (the iPhone on Chromium: this
   machine's WebKit lacks system libraries), and the new tests 3 times in a row.
+
+## Step 16 — 4 workers in CI (GitHub issue #67)
+
+- **`workers: CI ? 4 : undefined`** (was 2). The suite has grown to about 133 tests, every test
+  signs up its own accounts and plays its own game (Step 13), and `fullyParallel` was already
+  on. GitHub's standard Linux runner for a public repository has 4 CPUs and 16 GB.
+- **Watched:** a browser test opens two browsers (Chromium and Firefox), and the backend,
+  frontend and HTTPS proxy share the machine, so 4 workers means up to 8 browsers at once. Timer
+  tests (the 1-minute rules) must stay reliable. Sign-ups per run don't change.
+- **Measured:** see the pull request (CI runs at 2 and at 4 workers). Locally the whole suite also
+  passes on 8 workers (16 CPUs).
+- _Not taken:_ sharding across several CI jobs (each job builds both apps again; worth it only if
+  the suite outgrows one runner).

@@ -19,9 +19,13 @@ const CI = Boolean(process.env.CI);
 export default defineConfig({
   testDir: 'tests',
   outputDir: 'test-results',
-  // Each test plays its own game on accounts of its own (one game per player, backend #175).
+  // Each test plays its own game on accounts of its own (one game per player, backend #175), so
+  // tests never affect each other and run fully in parallel.
   fullyParallel: true,
-  workers: CI ? 2 : undefined,
+  // CI: 4, the CPUs of GitHub's standard Linux runner for a public repository (#67); a browser
+  // test opens two browsers, and the apps run on the same machine. Locally: Playwright's
+  // default, half the CPUs.
+  workers: CI ? 4 : undefined,
   forbidOnly: CI,
   // One retry in CI, so a network hiccup shows as "flaky" in the report instead of failing the
   // pull request; locally a failure is a failure.

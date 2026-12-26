@@ -16,12 +16,21 @@ export class LobbyPage {
     await expect(this.page.getByRole('heading', { name: 'Lobby' })).toBeVisible();
   }
 
-  /** Creates a game with yourself as `side` (or a random colour); returns its 8-character id. */
-  async createGame(side: Side | 'random'): Promise<string> {
+  /**
+   * Creates a game with yourself as `side` (or a random colour); returns its 8-character id.
+   * `public`: anyone signed in with the link may watch (backend #201); otherwise the page's
+   * default, private.
+   */
+  async createGame(side: Side | 'random', { public: isPublic = false } = {}): Promise<string> {
     const label = { white: 'White', black: 'Black', random: 'Random' }[side];
     const option = this.page.getByRole('button', { name: new RegExp(`${label}$`) });
     await option.click();
     await expect(option).toHaveAttribute('aria-pressed', 'true');
+    if (isPublic) {
+      const publicly = this.page.getByRole('button', { name: 'Public', exact: true });
+      await publicly.click();
+      await expect(publicly).toHaveAttribute('aria-pressed', 'true');
+    }
     await this.page.getByRole('button', { name: 'Create game' }).click();
     await expect(this.page).toHaveURL(GAME_URL);
     const id = GAME_URL.exec(this.page.url())?.[1];

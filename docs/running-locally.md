@@ -16,7 +16,9 @@ In `QuickChess_Backend`, with its `.env` set up for the test database (its READM
 CORS_ORIGINS=http://localhost:4173 npm run dev     # API on http://localhost:3000
 ```
 
-`CORS_ORIGINS` must allow the frontend's address below.
+`CORS_ORIGINS` must allow the frontend's address below. To run the spectator limit test
+(`tests/api/spectators.api.spec.ts`), give the backend **and** the tests `MAX_SPECTATORS_PER_GAME=2`,
+as CI does; without it in the tests' environment, that one test is skipped.
 
 ## 2. The frontend, built like production
 

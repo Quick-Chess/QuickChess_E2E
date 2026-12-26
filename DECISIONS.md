@@ -234,3 +234,25 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
 - _Not taken:_ the browser tests one at a time (much slower, and a waiting game left behind still
   blocks the next test for up to a minute); a frontend that accepts both answers first (temporary
   code in the app and one more frontend PR). User's call.
+
+## Step 14 — Public games, part 1: spectator tests (GitHub issue #57, backend #201, frontend #181)
+
+- **Two new files:** `tests/api/spectators.api.spec.ts` (the HTTP answers by role and the
+  spectator's WebSocket) and `tests/spectators.spec.ts` (watching in the browser, Watch then
+  Join as player). They need backend #201 and frontend #181 on `main`.
+- **`MAX_SPECTATORS_PER_GAME: 2` in the job's environment** (`e2e.yml`), read by the backend and
+  the tests (`config.maxSpectatorsPerGame`), so the limit (`4430`) is reached with three
+  accounts. _Not taken:_ 51 accounts against the default 50.
+- **`GameSocket.seen()`** finds a message received at any time, for messages whose order around
+  others isn't part of the protocol: a new spectator's `spectators` count arrives just before
+  its first `game_state`, and a spectator who takes the seat gets `opponent_presence` just before
+  the player's state. `next()` keeps its order for everything else.
+- **A full private game now says "This game is private."** (`lobby-and-links.spec.ts`), instead
+  of "This game already has two players." A waiting public game opens the Join-or-watch card,
+  so the browser helper for public games presses **Join as player**; private games (the default,
+  `startGame`) open as before.
+- **Not here:** the one-game-per-player cases for spectators (backend #175: `GAME_IN_PROGRESS`
+  and close `4431` while you have a game), added with that rule; "View replay" for spectators
+  (part 2, #58).
+- **Checked locally** against the two PRs: the whole suite passed (the iPhone on Chromium: this
+  machine's WebKit lacks system libraries), and the new tests 3 times in a row.

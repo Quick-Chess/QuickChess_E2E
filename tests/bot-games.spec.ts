@@ -139,10 +139,9 @@ test('hints: the first asks, three per game, then none left; the game is assiste
   await expect(me.game.gameOver).toContainText('Assisted game: not counted (played with 3 hints)');
 });
 
-// On hold for the switch to one game per player (backend #175): the Continue links read
-// GET /me/games and BOT_GAME_LIMIT, which become GET /me/game and GAME_IN_PROGRESS, so the old
-// website can't show them with the new backend until frontend #183. #62 turns it back on.
-test.fixme('already in a game against the computer: the lobby and the setup lead back to it', async ({
+// One game per player (backend #175, frontend #183): Continue on the lobby's card, and the
+// setup's refusal leads to your game.
+test('already in a game against the computer: the lobby and the setup lead back to it', async ({
   extraPlayer,
 }) => {
   const me = await extraPlayer();
@@ -160,7 +159,7 @@ test.fixme('already in a game against the computer: the lobby and the setup lead
   await me.botSetup.goto();
   await me.botSetup.choose(JUNO, 'White');
   await me.botSetup.expectAlreadyPlaying(gameId);
-  await me.page.getByRole('link', { name: 'Continue that game' }).click();
+  await me.page.getByRole('link', { name: 'Go to your game' }).click();
   await expect(me.page).toHaveURL(new RegExp(`/game/${gameId}$`));
   await me.game.expectPieceOn('e4', 'wP');
   await me.game.expectPieceOn('e5', 'bP');

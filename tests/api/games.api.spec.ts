@@ -146,5 +146,4 @@ test('cancelling: only the creator, only before anyone joined; then the game is 
   await expectError(await creator.http.delete(`/games/${active}`), 409, 'GAME_NOT_WAITING');
 });
 
-// The test of your current games (GET /me/games, a list) is removed here: backend #175 makes it
-// GET /me/game, one game or null. #62 adds the test for the new route.
+// Your current game (GET /me/game) and one game per player: tests/api/one-game.api.spec.ts.

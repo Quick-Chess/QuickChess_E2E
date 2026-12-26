@@ -54,7 +54,7 @@ export class LobbyPage {
     await expect(this.page.getByRole('alert').filter({ hasText: message })).toBeVisible();
   }
 
-  /** The game's row in "Your current games". */
+  /** Your game's card in "Your current game" (one at most, backend #175). */
   currentGame(gameId: string) {
     return this.page.locator(`a[href="/game/${gameId}"]`);
   }

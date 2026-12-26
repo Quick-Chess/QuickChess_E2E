@@ -99,7 +99,7 @@ test('without a session: /me and the player routes are 401 MISSING_TOKEN', async
   const http = await newHttpClient();
   for (const response of [
     await http.get('/me'),
-    await http.get('/me/games'),
+    await http.get('/me/game'),
     await http.get('/me/stats'),
     await http.get('/me/past-games'),
     await http.post('/games', { data: { color: 'white' } }),

@@ -6,7 +6,6 @@ import {
   newHttpClient,
   type ApiPlayer,
 } from '../../src/api-client.ts';
-import { errorCodeOf } from '../../src/api.ts';
 import { expect, test } from '../../src/api-fixtures.ts';
 
 /**
@@ -64,10 +63,12 @@ test('POST /games/bot: refused without a session, with a bad body, and a second 
   const first = await startBotGame(player, { level: 1, color: 'white' });
   expect(first.status()).toBe(201);
   const response = await startBotGame(player, { level: 2 });
-  // BOT_GAME_LIMIT today; GAME_IN_PROGRESS after backend #175 (one game per player). #62 keeps
-  // only the new code.
-  expect(response.status()).toBe(409);
-  expect(['BOT_GAME_LIMIT', 'GAME_IN_PROGRESS']).toContain(await errorCodeOf(response));
+  // One game per player (backend #175): your bot game, by its id and status.
+  await expectError(response, 409, 'GAME_IN_PROGRESS');
+  expect((await body<{ error: { details: unknown } }>(response)).error.details).toEqual({
+    gameId: (await body(first)).gameId,
+    status: 'active',
+  });
 });
 
 test("a game against the computer: active at once, Fool's mate by the bot, then history and stats by opponent", async ({

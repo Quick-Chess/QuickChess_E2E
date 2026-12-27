@@ -153,7 +153,7 @@ test('two visitors take the one empty seat at once: one plays, the other is offe
       return answer.type === 'game_state' ? 'seated' : 'seat_taken';
     }),
   );
-  expect(outcomes.sort()).toEqual(['seat_taken', 'seated']);
+  expect([...outcomes].sort()).toEqual(['seat_taken', 'seated']);
   // The one who lost still has the connection, and watches on it.
   const loser = visitors[outcomes.indexOf('seat_taken')]!;
   loser.send({ type: 'watch' });

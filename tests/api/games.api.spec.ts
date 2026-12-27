@@ -177,7 +177,7 @@ test('two people join a private game at once: one plays; the other gets GAME_FUL
       return answer.type === 'game_state' ? 'seated' : answer.code;
     }),
   );
-  expect(outcomes.sort()).toEqual(['GAME_FULL', 'seated']);
+  expect([...outcomes].sort()).toEqual(['GAME_FULL', 'seated']);
   const loser = visitors[outcomes.indexOf('GAME_FULL')]!;
   expect((await loser.closed).code).toBe(CLOSE.GAME_PRIVATE);
   for (const visitor of visitors) visitor.close();
@@ -193,7 +193,11 @@ test('someone with a game of their own may not join another: closed with 4431', 
   const socket = await GameSocket.connect(theirs, { cookie: await alice.cookie() });
 
   expect((await socket.closed).code).toBe(CLOSE.PLAYING_ANOTHER_GAME);
-  expect(await body(await bob.http.get(`/games/${theirs}`))).toMatchObject({ white: null });
+  // Bob created it as White: the empty seat is Black's, and it stays empty.
+  expect(await body(await bob.http.get(`/games/${theirs}`))).toMatchObject({
+    status: 'waiting',
+    black: null,
+  });
 });
 
 test('cancelling: only the creator, only before anyone joined; then the game is gone', async ({

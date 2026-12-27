@@ -287,3 +287,18 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   passes on 8 workers (16 CPUs).
 - _Not taken:_ sharding across several CI jobs (each job builds both apps again; worth it only if
   the suite outgrows one runner).
+
+## Step 17 — Public games, part 2: replay and profile tests (GitHub issue #58, backend #202, frontend #182)
+
+- **Two new files:** `tests/api/public-games.api.spec.ts` (the three routes) and
+  `tests/public-games.spec.ts` (the result screen, the replay, profiles, a private game).
+- **`finishGame(white, black, visibility)`** (`src/api-client.ts`): a game finished over the API
+  (e4, then Black resigns) and waited for until saved. Both suites use it.
+- **Load more needs 21 public games:** the browser test plays them over the API between two API
+  accounts, then a browser user opens a replay and clicks a name. Playing 21 games
+  in the browser would take minutes. Its timeout is 180 s.
+- **A replay opened right after the end** may meet an unsaved game: the page retries once, and
+  the test reloads on "This game isn't available." (as Past games does).
+- **Not here:** Copy replay link's clipboard (the browser's permission prompt; the unit tests
+  cover what is copied), the swipe (unit tests), and "Deleted player" (account deletion isn't
+  built).

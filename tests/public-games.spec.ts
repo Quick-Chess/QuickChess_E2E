@@ -133,7 +133,7 @@ test('a private game: the Private badge, and never on the profile', async ({ whi
   // Black's own name on the replay opens Black's profile: the game counts, but isn't listed.
   await black.page.getByRole('link', { name: black.name, exact: true }).click();
   await expect(black.page.getByRole('heading', { name: black.name })).toBeVisible();
-  await expect(black.page.getByText('Against people').locator('..')).toContainText('1 games');
+  await expect(black.page.getByText('Against people').locator('..')).toContainText('1 game'); // "1 game" (and "1 games" before the frontend's plural fix)
   await expect(black.page.getByText('No public games yet.')).toBeVisible();
   await expect(black.page.locator(`a[href="/games/${gameId}/replay"]`)).toHaveCount(0);
 });

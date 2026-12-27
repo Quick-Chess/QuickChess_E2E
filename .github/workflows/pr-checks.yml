@@ -8,7 +8,9 @@
 #   Issue status: In Code Review  That issue is "In Code Review" on the board (skipped for forks).
 #   Type check · Lint · Formatting   The suite's own code.
 #   End-to-end                 The suite from this pull request against the frontend and backend
-#                              on main (e2e.yml), White in Chromium, Black in Firefox.
+#                              on main (e2e.yml), or the branches the description names
+#                              (Backend-ref: / Frontend-ref: lines, #80). White in Chromium, Black
+#                              in Firefox.
 #
 # Why a failing gate instead of not running at all: GitHub counts a SKIPPED required check as
 # passed. Here the gate fails, so an unlabelled pull request stays blocked.
@@ -184,9 +186,43 @@ jobs:
       - run: npm ci
       - run: npm run format:check
 
-  # The suite itself, from this pull request, against both apps on main.
+  # Which backend and frontend branches the end-to-end suite runs with (GitHub issue #80). A
+  # change that alters the protocol together with them names its matching branches in the
+  # description, one per line:
+  #   Backend-ref: feat/some-branch
+  #   Frontend-ref: feat/some-branch
+  # Only plain branch names (letters, digits, . _ - /) are taken; none, or anything else: main.
+  # The description is the PR author's text: it reaches the shell only through an environment
+  # variable, and only a name that passed the check is passed on.
+  e2e-refs:
+    name: End-to-end branches
+    needs: ready
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.refs.outputs.backend }}
+      frontend: ${{ steps.refs.outputs.frontend }}
+    steps:
+      - id: refs
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          pick() {
+            printf '%s\n' "$BODY" | tr -d '\r' |
+              sed -nE "s/^$1:[[:space:]]*\`?([A-Za-z0-9._/-]+)\`?[[:space:]]*$/\1/p" | head -n 1
+          }
+          backend=$(pick 'Backend-ref')
+          frontend=$(pick 'Frontend-ref')
+          echo "backend=${backend:-main}" >> "$GITHUB_OUTPUT"
+          echo "frontend=${frontend:-main}" >> "$GITHUB_OUTPUT"
+          echo "End-to-end with backend ${backend:-main} and frontend ${frontend:-main}" >> "$GITHUB_STEP_SUMMARY"
+
+  # The suite itself, from this pull request, against both apps on main, or on the branches its
+  # description names (e2e-refs above).
   e2e:
     name: End-to-end
-    needs: ready
+    needs: [ready, e2e-refs]
     uses: ./.github/workflows/e2e.yml
+    with:
+      backend-ref: ${{ needs.e2e-refs.outputs.backend }}
+      frontend-ref: ${{ needs.e2e-refs.outputs.frontend }}
     secrets: inherit

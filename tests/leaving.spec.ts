@@ -84,5 +84,6 @@ test('the game link is copied to the clipboard and opens the game for a friend',
   expect(link).toMatch(new RegExp(`/game/${gameId}$`));
 
   await black.page.goto(link);
+  await black.game.joinIfAsked(); // the friend is asked first (backend #222)
   await white.game.expectYourMove();
 });

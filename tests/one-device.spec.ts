@@ -1,10 +1,9 @@
 /**
  * One device per account (backend #163, frontend #143): logging in on another device signs the
- * first one out, says so there, and the game in progress goes on on the new device.
- *
- * Only the game connection hears it at once (the socket reads the database). Plain pages may
- * still load for up to 5 minutes on the old device: the backend's session cache cookie
- * (auth.ts cookieCache) answers them until it runs out.
+ * first one out. An open game connection is never closed for its session (backend #220): the
+ * first device plays on until the new device opens the game, which takes it over (4410, frontend
+ * #193). Taking it back there ("Play here") reconnects with the ended session, so that device is
+ * told it signed in elsewhere.
  */
 import { OPENING } from '../src/chess.ts';
 import { expect, startGame, test } from '../src/fixtures.ts';
@@ -13,7 +12,7 @@ import { expect, startGame, test } from '../src/fixtures.ts';
 // the run's saved sessions, which the other tests use.
 test.use({ signedIn: false });
 
-test('logging in on a second device mid-game: the first is told, the game goes on there', async ({
+test('logging in on a second device mid-game: the first plays on until the phone opens the game', async ({
   white,
   black,
   secondDevice,
@@ -27,13 +26,23 @@ test('logging in on a second device mid-game: the first is told, the game goes o
   const phone = await secondDevice(white);
   await phone.login.logIn(phone.account);
 
-  // The first device: back to the login form, told why.
+  // The first device still plays: Black moves, the first device answers.
+  await black.game.play(OPENING[1]);
+  await white.game.expectYourMove();
+  await white.game.play(['b1', 'c3']);
+  await black.game.expectYourMove();
+  await black.game.play(['b8', 'c6']);
+
+  // The phone opens the game and takes it over; the first device says so.
+  await phone.game.goto(gameId);
+  await phone.game.expectPieceOn('c3', 'wN');
+  await expect(white.page.getByText(/This game is open on another device or tab/)).toBeVisible();
+
+  // Taking it back on the first device: its session is gone, so it is told why.
+  await white.page.getByRole('button', { name: 'Play here' }).click();
   await white.login.expectSignedInElsewhere();
 
-  // The game goes on: the phone opens it, Black moves, the phone answers.
-  await phone.game.goto(gameId);
-  await phone.game.expectPieceOn('e4', 'wP');
-  await black.game.play(OPENING[1]);
+  // The game goes on on the phone.
   await phone.game.expectYourMove();
   await phone.game.play(['g1', 'f3']);
   await black.game.expectYourMove();

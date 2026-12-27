@@ -75,15 +75,15 @@ test('on connecting: authenticated, the game state with your colour, and the opp
   ws.send({ type: 'move', from: 'e2', to: 'e4' });
   await ws.nextError('GAME_NOT_ACTIVE');
 
-  // Black joins and connects: White sees the game start and Black arrive.
-  await black.http.post(`/games/${gameId}/join`);
+  // Black takes the seat on their connection (backend #222): White hears Black arrive, then
+  // sees the game start.
+  const bws = await GameSocket.takeSeat(gameId, black);
+  await ws.seen('opponent_presence', (m) => m.connected);
   expect(await ws.nextState((game) => game.status === 'active')).toMatchObject({
     black: { name: black.account.username },
     turn: 'white',
     firstMoveMsLeft: expect.any(Number),
   });
-  const bws = await GameSocket.join(gameId, black);
-  await ws.next('opponent_presence', (m) => m.connected);
   ws.close();
   bws.close();
 });

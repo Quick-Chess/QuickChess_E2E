@@ -120,6 +120,13 @@ export type ServerMessage =
   /** Players only, after the result (backend #221): whether the finished game was saved. */
   | { type: 'game_saved'; saved: boolean }
   | { type: 'spectators'; count: number }
+  /**
+   * To someone who isn't one of the game's players (backend #222): a waiting game's seat is free.
+   * Nothing of the game comes until they answer 'join' (or 'watch' when canWatch).
+   */
+  | { type: 'seat_available'; canWatch: boolean }
+  /** To someone who isn't one of its players (backend #222): a public game being played. */
+  | { type: 'seat_taken' }
   | { type: 'hint'; from: string; to: string; hintsLeft: number }
   | { type: 'error'; code: string; message: string; details?: unknown };
 
@@ -190,12 +197,48 @@ export class GameSocket {
     return client;
   }
 
-  /** Connects as `player` and waits for the opening messages (authenticated, game_state). */
+  /**
+   * Connects as one of the game's players and waits for the opening messages (authenticated,
+   * game_state).
+   */
   static async join(gameId: string, player: ApiPlayer): Promise<GameSocket> {
     const client = await GameSocket.connect(gameId, { cookie: await player.cookie() });
     await client.next('authenticated');
     await client.next('game_state');
     return client;
+  }
+
+  /**
+   * Takes the empty seat of a waiting game (backend #222: there is no HTTP join): connects, gets
+   * the offer (seat_available), answers 'join', and waits for the player's state.
+   */
+  static async takeSeat(gameId: string, player: ApiPlayer): Promise<GameSocket> {
+    const client = await GameSocket.connect(gameId, { cookie: await player.cookie() });
+    await client.next('authenticated');
+    await client.next('seat_available');
+    client.send({ type: 'join' });
+    expect(await client.next('game_state', (m) => m.role === 'player')).toMatchObject({
+      game: { status: 'active' },
+    });
+    return client;
+  }
+
+  /**
+   * Watches a public game (backend #222): connects, gets the offer (seat_available for a waiting
+   * game, seat_taken for one being played), answers 'watch', and waits for the spectator's state.
+   */
+  static async watch(gameId: string, player: ApiPlayer): Promise<GameSocket> {
+    const client = await GameSocket.connect(gameId, { cookie: await player.cookie() });
+    await client.next('authenticated');
+    await client.nextOffer();
+    client.send({ type: 'watch' });
+    expect(await client.next('game_state')).toMatchObject({ role: 'spectator', yourColor: null });
+    return client;
+  }
+
+  /** The next offer to someone who isn't a player: seat_available or seat_taken (backend #222). */
+  nextOffer() {
+    return this.next(['seat_available', 'seat_taken']);
   }
 
   send(message: object): void {
@@ -211,7 +254,7 @@ export class GameSocket {
    * the messages seen if it doesn't come, or the connection closes first.
    */
   async next<T extends ServerMessage['type']>(
-    type: T,
+    type: T | readonly T[],
     where: (message: Extract<ServerMessage, { type: T }>) => boolean = () => true,
     timeoutMs = 10_000,
   ): Promise<Extract<ServerMessage, { type: T }>> {
@@ -221,7 +264,8 @@ export class GameSocket {
     for (;;) {
       for (let i = this.cursor; i < this.received.length; i++) {
         const message = this.received[i]!;
-        if (message.type === type && where(message as Extract<ServerMessage, { type: T }>)) {
+        const types: readonly string[] = typeof type === 'string' ? [type] : type;
+        if (types.includes(message.type) && where(message as Extract<ServerMessage, { type: T }>)) {
           this.cursor = i + 1;
           return message as Extract<ServerMessage, { type: T }>;
         }
@@ -229,7 +273,7 @@ export class GameSocket {
       const left = deadline - Date.now();
       if (left <= 0 || isClosed) {
         throw new Error(
-          `No "${type}" message${isClosed ? ' before the connection closed' : ` within ${timeoutMs} ms`}. ` +
+          `No "${String(type)}" message${isClosed ? ' before the connection closed' : ` within ${timeoutMs} ms`}. ` +
             `Received: ${JSON.stringify(this.received.slice(this.cursor)).slice(0, 1500)}`,
         );
       }
@@ -304,10 +348,9 @@ export async function finishGame(
   visibility: 'public' | 'private',
 ): Promise<string> {
   const gameId = await createGame(white, 'white', visibility);
-  expect((await black.http.post(`/games/${gameId}/join`)).status()).toBe(200);
   const ws = {
     white: await GameSocket.join(gameId, white),
-    black: await GameSocket.join(gameId, black),
+    black: await GameSocket.takeSeat(gameId, black),
   };
   try {
     await ws.white.move('e2e4', 1);

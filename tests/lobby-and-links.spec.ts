@@ -27,15 +27,24 @@ test('joining with a malformed or an unknown game id shows what is wrong', async
   await white.lobby.tryJoin('abc');
   await white.lobby.expectJoinError('Enter an 8-character game ID, or paste the game link.');
 
-  await white.lobby.tryJoin('Zxcvbnmz'); // well-formed, but no such game
-  await white.lobby.expectJoinError('No live game with this ID.');
+  // Well-formed, but no such game: the game page says so (the lobby only opens it, backend #222).
+  await white.lobby.tryJoin('Zxcvbnmz');
+  await white.game.expectError('Game not found. Try refreshing the page.');
 });
 
-test('a pasted invite link works in the join box', async ({ white, black }) => {
+test('a pasted invite link works in the join box: the game page asks first, then joins', async ({
+  white,
+  black,
+}) => {
   await white.lobby.goto();
   const gameId = await white.lobby.createGame('white');
   await black.lobby.goto();
-  await black.lobby.join(white.page.url());
+  await black.lobby.tryJoin(white.page.url());
+  // Nobody is seated by opening a link (backend #222).
+  await expect(black.page.getByRole('heading', { name: 'Join this game?' })).toBeVisible();
+  await expect(black.page.getByRole('button', { name: 'Watch' })).toHaveCount(0); // private
+  await white.game.expectWaitingForOpponent();
+  await black.page.getByRole('button', { name: 'Join as player' }).click();
   await expect(black.page).toHaveURL(new RegExp(`/game/${gameId}$`));
   await white.game.expectYourMove();
 });
@@ -45,7 +54,7 @@ test.describe('An invite link opened while logged out', () => {
   // Black account out of every other test (one device per account).
   test.use({ signedIn: false });
 
-  test('asks to log in, then takes you straight into the game', async ({ white, black }) => {
+  test('asks to log in, then back to the game, which asks to join', async ({ white, black }) => {
     await white.login.logIn(white.account);
     await white.lobby.goto();
     const gameId = await white.lobby.createGame('white');
@@ -56,6 +65,7 @@ test.describe('An invite link opened while logged out', () => {
     await black.login.submit(black.account.username, black.account.password);
 
     await expect(black.page).toHaveURL(new RegExp(`/game/${gameId}$`));
+    await black.game.joinIfAsked(); // asked first (backend #222)
     await black.game.expectOpponentToMove('White');
     await white.game.expectYourMove();
   });

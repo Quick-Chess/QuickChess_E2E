@@ -288,3 +288,33 @@ export class GameSocket {
     for (const listener of listeners) listener();
   }
 }
+
+/**
+ * A finished, saved game between two API players (E2E #58): White creates it with this
+ * visibility, Black joins, White plays e4 and Black resigns. Waits until it is saved (in the
+ * background) and returns its id. Its connections are closed.
+ */
+export async function finishGame(
+  white: ApiPlayer,
+  black: ApiPlayer,
+  visibility: 'public' | 'private',
+): Promise<string> {
+  const gameId = await createGame(white, 'white', visibility);
+  expect((await black.http.post(`/games/${gameId}/join`)).status()).toBe(200);
+  const ws = {
+    white: await GameSocket.join(gameId, white),
+    black: await GameSocket.join(gameId, black),
+  };
+  try {
+    await ws.white.move('e2e4', 1);
+    ws.black.send({ type: 'resign' });
+    await ws.white.nextState((g) => g.status === 'finished');
+  } finally {
+    ws.white.close();
+    ws.black.close();
+  }
+  await expect
+    .poll(async () => (await white.http.get(`/me/past-games/${gameId}`)).status())
+    .toBe(200);
+  return gameId;
+}

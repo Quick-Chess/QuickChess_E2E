@@ -136,6 +136,11 @@ export class GamePage {
     await expect(this.gameOver.getByText(/rematch|new game/i)).toHaveCount(0);
   }
 
+  /** The panel says the game was saved (backend #221, frontend #195). */
+  async expectSaved(): Promise<void> {
+    await expect(this.gameOver.getByText('Saved in your past games.')).toBeVisible();
+  }
+
   async viewBoard(): Promise<void> {
     await this.press(this.gameOver.getByRole('button', { name: 'View board' }));
   }

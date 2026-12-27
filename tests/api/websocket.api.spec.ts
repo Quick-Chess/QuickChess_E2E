@@ -143,8 +143,9 @@ test('resigning ends the game: the opponent wins', async ({ game }) => {
   }
 });
 
-// Backend #177: a finished game leaves server memory at once; it is read only from Past games.
-test('the end of a game: the result, then both connections close with 4000; the game is no longer live', async ({
+// Backend #177, #221: a finished game is saved, the players are told, then it leaves server memory;
+// it is read only from Past games.
+test('the end of a game: the result, the save status, then 4000; the game is no longer live', async ({
   game,
 }) => {
   const { gameId, white, ws } = await game();
@@ -152,12 +153,10 @@ test('the end of a game: the result, then both connections close with 4000; the 
   ws.black.send({ type: 'resign' });
   for (const socket of [ws.white, ws.black]) {
     await socket.nextState((g) => g.status === 'finished');
+    expect(await socket.next('game_saved')).toEqual({ type: 'game_saved', saved: true });
     expect(await socket.closed).toEqual({ code: CLOSE.GAME_ENDED, reason: 'Game ended' });
-    // The result was the last message: nothing after it.
-    expect(socket.received.at(-1)).toMatchObject({
-      type: 'game_state',
-      game: { status: 'finished' },
-    });
+    // The save status was the last message: nothing after it.
+    expect(socket.received.at(-1)).toEqual({ type: 'game_saved', saved: true });
   }
 
   // A new connection (a second tab, a reload) is refused like an unknown game, with no state.

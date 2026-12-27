@@ -124,11 +124,11 @@ test("a full game: Fool's mate ends in checkmate for both players", async ({ gam
       moves: [{ san: 'f3' }, { san: 'e5' }, { san: 'g4' }, { san: 'Qh4#' }],
     });
   }
-  // A move after the end (backend #177): the connection closes with 4000 right after the
-  // result; a move that arrives just before the close gets GAME_NOT_FOUND.
+  // A move after the end: GAME_OVER while the game is saved (backend #221), GAME_NOT_FOUND once
+  // it has left memory, just before the close (4000).
   ws.white.send({ type: 'move', from: 'e2', to: 'e4' });
   const error = await ws.white.nextError().catch(() => undefined); // undefined: closed first
-  expect([undefined, 'GAME_NOT_FOUND']).toContain(error?.code);
+  expect([undefined, 'GAME_OVER', 'GAME_NOT_FOUND']).toContain(error?.code);
   expect((await ws.white.closed).code).toBe(CLOSE.GAME_ENDED);
 });
 

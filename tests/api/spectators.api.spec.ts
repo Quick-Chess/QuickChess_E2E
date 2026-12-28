@@ -12,7 +12,7 @@ import { config } from '../../src/config.ts';
 /**
  * Public games, part 1 (backend #201, E2E #57): public or private at creation, what a game link
  * answers to someone who isn't a player, watching on the game WebSocket (the offer, then 'watch',
- * backend #222), and a spectator taking the empty seat on the same connection ('join'). Close codes: backend src/websocket/protocol.ts.
+ * backend #222), and a spectator's 'join' refused (NOT_A_PLAYER, backend #243). Close codes: backend src/websocket/protocol.ts.
  */
 
 const CLOSE = { GAME_ENDED: 4000, GAME_PRIVATE: 4403, SPECTATORS_FULL: 4430 };
@@ -248,30 +248,21 @@ test.describe('watching on the game WebSocket', () => {
     expect(await ws.move('e2e4', 1)).toMatchObject({ spectators: 0 });
   });
 
-  test('a spectator who takes the empty seat keeps the connection, and plays on it', async ({
+  // Backend #243: watching is its own path; a spectator never takes the seat.
+  test('a spectator who sends join gets NOT_A_PLAYER, keeps watching; the seat stays empty', async ({
     newPlayer,
     openSocket,
   }) => {
     const creator = await newPlayer();
     const gameId = await createGame(creator, 'white', 'public');
-    const ws = await openSocket(gameId, creator);
-    const visitor = await newPlayer();
-    const spectator = await watch(gameId, visitor);
+    await openSocket(gameId, creator);
+    const spectator = await watch(gameId, await newPlayer());
 
     spectator.send({ type: 'join' });
 
-    // The same connection becomes the player's: their colour, and the opponent's presence (sent
-    // just before that state).
-    expect(
-      await spectator.next('game_state', (m) => m.role === 'player' && m.yourColor === 'black'),
-    ).toMatchObject({ game: { status: 'active' } });
-    expect(await spectator.seen('opponent_presence')).toMatchObject({ connected: true });
-    await ws.move('e2e4', 1);
-    await spectator.nextState((game) => game.moves.length === 1);
-    await spectator.move('e7e5', 2);
-
-    // The move made on the spectator's connection reached White: it was never closed.
-    expect(await ws.nextState((game) => game.moves.length === 2)).toBeTruthy();
+    expect(await spectator.nextError('NOT_A_PLAYER')).toBeTruthy();
+    const preview = await getJson(await newPlayer(), `/games/${gameId}`);
+    expect(preview).toMatchObject({ role: 'visitor', status: 'waiting', canJoin: true });
     spectator.close();
   });
 

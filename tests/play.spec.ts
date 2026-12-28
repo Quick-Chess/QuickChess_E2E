@@ -14,14 +14,8 @@
  * skipped.
  */
 import type { APIRequestContext } from '@playwright/test';
-import {
-  body,
-  expectError,
-  GameSocket,
-  newHttpClient,
-  signUpPlayer,
-  type ApiPlayer,
-} from '../src/api-client.ts';
+import { body, expectError, GameSocket, newHttpClient, type ApiPlayer } from '../src/api-client.ts';
+import { apiPlayer, disposeApiPlayers } from '../src/api-players.ts';
 import { expect, test } from '../src/fixtures.ts';
 
 test.describe.configure({ mode: 'default' }); // in order, one worker: see above
@@ -29,16 +23,7 @@ test.describe.configure({ mode: 'default' }); // in order, one worker: see above
 /** A search shorter than this is "short" (the end-to-end backend's); else the expiry tests skip. */
 const SHORT_SEARCH_MS = 60_000;
 
-const players: ApiPlayer[] = [];
-async function apiPlayer(): Promise<ApiPlayer> {
-  const player = await signUpPlayer();
-  players.push(player);
-  return player;
-}
-
-test.afterEach(async () => {
-  for (const player of players.splice(0)) await player.http.dispose();
-});
+test.afterEach(disposeApiPlayers);
 
 const play = (player: ApiPlayer) => player.http.post('/games/play');
 
@@ -257,6 +242,21 @@ test.describe('Play over the API and the WebSocket', () => {
     expect(matched.yourColor).not.toBe(searching.yourColor);
     const state = await socket.nextState((game) => game.status === 'active');
     expect(state.gameId).toBe(searching.gameId);
+    socket.close();
+  });
+
+  test('a search is not in the Spectate list (#243); once matched, it is', async () => {
+    const [alice, bob, viewer] = [await apiPlayer(), await apiPlayer(), await apiPlayer()];
+    const { game, socket } = await search(alice);
+    const listed = async () =>
+      (
+        await body<{ games: { gameId: string }[] }>(await viewer.http.get('/games/spectate'))
+      ).games.map((tile) => tile.gameId);
+    expect(await listed()).not.toContain(game.gameId);
+
+    await play(bob);
+
+    expect(await listed()).toContain(game.gameId);
     socket.close();
   });
 

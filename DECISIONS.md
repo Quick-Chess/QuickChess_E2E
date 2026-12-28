@@ -316,3 +316,15 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   (a local run) the two expiry tests skip.
 - **Colours are drawn at random:** the tests read who is White from the page (`expectMatched`)
   and let White move.
+
+## Step 19 — The Spectate list; spectators never take the seat (GitHub issue #84, backend #243, frontend #203)
+
+- **`tests/spectate.spec.ts`** (browser and API): the list is the whole server's and other tests run
+  at the same time, so each test looks only for its own games by id, never at the list's length or
+  first tile. The order is checked between the test's own two games.
+- **Play searches and the list** are checked in `tests/play.spec.ts` (only that file presses Play).
+- **`src/api-players.ts`:** `apiPlayer()` / `disposeApiPlayers` for API players inside browser tests
+  (Play and Spectate both use it).
+- **Changed:** a spectator no longer takes the seat. `spectators.spec.ts`: Watch, no Join button, the
+  game appears when someone joins by link. `api/spectators.api.spec.ts`: a spectator's `join` →
+  `NOT_A_PLAYER`, the seat stays empty.

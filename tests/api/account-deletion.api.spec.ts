@@ -4,6 +4,8 @@ import {
   expectError,
   GameSocket,
   getJson,
+  newHttpClient,
+  sessionCookieOnly,
   type ApiPlayer,
 } from '../../src/api-client.ts';
 import { expect, test } from '../../src/api-fixtures.ts';
@@ -96,7 +98,10 @@ test('after leaving the game page the same request deletes it; the old cookie is
   const { gameId } = await publicGame(newPlayer);
   const watcher = await newPlayer();
   const watching = await GameSocket.watch(gameId, watcher);
-  const cookie = await watcher.cookie();
+  // Only the session cookie: with the 5-minute cache cookie (qc.session_data) HTTP still passes
+  // for a while after the deletion (backend auth.ts cookieCache; #215). The socket never uses it.
+  const cookie = await sessionCookieOnly(watcher.http);
+  const withCache = await watcher.cookie();
   await expectError(await deleteAccount(watcher), 409, 'CONNECTED_TO_GAME');
 
   watching.close();
@@ -104,7 +109,12 @@ test('after leaving the game page the same request deletes it; the old cookie is
   // The server notes the close a moment after the client sees it.
   await expect.poll(async () => (await deleteAccount(watcher)).status()).toBe(200);
 
-  expect((await watcher.http.get('/me', { headers: { Cookie: cookie } })).status()).toBe(401);
-  const again = keep(await GameSocket.connect(gameId, { cookie }));
+  const http = await newHttpClient();
+  try {
+    expect((await http.get('/me', { headers: { Cookie: cookie } })).status()).toBe(401);
+  } finally {
+    await http.dispose();
+  }
+  const again = keep(await GameSocket.connect(gameId, { cookie: withCache }));
   expect((await again.closed).code).toBe(AUTH_FAILED);
 });

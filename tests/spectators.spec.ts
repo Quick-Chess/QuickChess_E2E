@@ -104,3 +104,28 @@ test('a waiting game watched from Spectate: no seat to take; the game starts whe
   await expect(visitor.page.getByText(WATCHING)).toBeVisible();
   await visitor.game.expectPieceOn('e4', 'wP');
 });
+
+// Bug Quick-Chess/QuickChess_Frontend#210: the spectator kept the board until a reload.
+test('a watched waiting game is cancelled: the spectator sees “This game was closed” at once', async ({
+  white,
+  extraPlayer,
+}) => {
+  await white.lobby.goto();
+  const gameId = await white.lobby.createGame('white');
+  await white.game.expectWaitingForOpponent();
+  const friend = await extraPlayer();
+  await friend.page.goto('/spectate');
+  await friend.page.getByRole('switch', { name: 'Hide waiting games' }).click();
+  await friend.page.getByRole('link', { name: `Spectate game ${gameId}` }).click();
+  await expect(friend.page.getByText(WATCHING)).toBeVisible();
+  await expect(white.page.getByText('1 watching')).toBeVisible();
+
+  await white.game.cancelButton('game').click();
+
+  await expect(white.lobby.notice('Game cancelled.')).toBeVisible();
+  // No reload: the close reaches the spectator's page.
+  await expect(friend.page.getByRole('heading', { name: 'This game was closed' })).toBeVisible();
+  await expect(friend.game.board).toHaveCount(0);
+  await expect(friend.page.getByText(WATCHING)).toHaveCount(0);
+  await expect(friend.page.getByRole('link', { name: 'Back to Spectate' })).toBeVisible();
+});

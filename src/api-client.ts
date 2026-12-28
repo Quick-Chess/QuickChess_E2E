@@ -117,6 +117,8 @@ export type ServerMessage =
   | { type: 'opponent_presence'; connected: boolean }
   /** To everyone, spectators too (backend #220): which players have the game open. */
   | { type: 'presence'; white: boolean; black: boolean }
+  /** Players only, after the result (backend #221): whether the finished game was saved. */
+  | { type: 'game_saved'; saved: boolean }
   | { type: 'spectators'; count: number }
   | { type: 'hint'; from: string; to: string; hintsLeft: number }
   | { type: 'error'; code: string; message: string; details?: unknown };

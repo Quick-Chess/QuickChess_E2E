@@ -92,6 +92,7 @@ test.describe('GET /players/:username/public-games', () => {
   test('public games only, newest first; the cursor pages through 3 with limit 2, no repeats or gaps', async ({
     newPlayer,
   }) => {
+    test.slow(); // four whole games, each saved before the next: near the normal limit on a busy test database
     const [white, black, visitor] = [await newPlayer(), await newPlayer(), await newPlayer()];
     const first = await finishGame(white, black, 'public');
     await finishGame(white, black, 'private');

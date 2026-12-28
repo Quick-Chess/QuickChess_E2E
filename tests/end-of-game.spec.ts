@@ -16,7 +16,10 @@ test('the popup: the result, View board and Back to lobby, no rematch; View boar
 
   await white.game.expectResult('You won', 'Black resigned.');
   await black.game.expectResult('You lost', 'You resigned.');
-  for (const player of [white, black]) await player.game.expectResultActions();
+  for (const player of [white, black]) {
+    await player.game.expectResultActions();
+    await player.game.expectSaved();
+  }
 
   await white.game.viewBoard();
   await white.pastGames.expectSavedGameOpen(gameId);

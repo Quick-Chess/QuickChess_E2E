@@ -79,6 +79,34 @@ export class GamePage {
     else await target.click();
   }
 
+  /** A Play search (backend #242, frontend #202): no board, the countdown, Cancel search. */
+  async expectSearching(): Promise<void> {
+    await expect(this.page.getByText('Searching for an opponent…')).toBeVisible();
+    await expect(this.page.getByRole('button', { name: 'Cancel search' })).toBeVisible();
+    await expect(this.board).toHaveCount(0);
+  }
+
+  /** The searching screen's countdown, e.g. "4:59". */
+  searchCountdown(): Locator {
+    return this.page.getByText(/^\d+:\d{2}$/);
+  }
+
+  /** Matched: the board, and whose move it is. Returns your colour (White moves first). */
+  async expectMatched(): Promise<'white' | 'black'> {
+    await expect(this.board).toBeVisible();
+    const yourMove = this.status(YOUR_MOVE);
+    const theirMove = this.status('White to move.');
+    await expect(yourMove.or(theirMove).first()).toBeVisible();
+    return (await yourMove.isVisible()) ? 'white' : 'black';
+  }
+
+  /** "Cancel search" / "Cancel game" on a waiting game (frontend #202). */
+  cancelButton(kind: 'search' | 'game'): Locator {
+    return this.page.getByRole('button', {
+      name: kind === 'search' ? 'Cancel search' : 'Cancel game',
+    });
+  }
+
   async expectWaitingForOpponent(): Promise<void> {
     await expect(this.status('Waiting for an opponent. Send them the link.')).toBeVisible();
   }

@@ -173,6 +173,7 @@ test.describe('GET /me/game: your game, one at most', () => {
       movesPlayed: 0,
       bot: null,
       takebacks: 0,
+      matchmaking: false, // a game by link, not Play (Quick-Chess/QuickChess_Backend#242)
       createdAt: expect.any(String),
     });
 

@@ -40,7 +40,7 @@ export class GamePage {
     await expect(this.board).toBeVisible();
   }
 
-  /** "Join this game?" / "Join or watch" on screen: press Join as player. A player's game: nothing. */
+  /** "Join this game?" on screen: press Join as player. A player's game: nothing. */
   async joinIfAsked(): Promise<void> {
     const join = this.page.getByRole('button', { name: 'Join as player' });
     await expect(this.board.or(join).first()).toBeVisible();
@@ -175,11 +175,15 @@ export class GamePage {
     await expect(this.gameOver).toContainText(reason);
   }
 
-  /** The game-over panel's buttons: "View board" and "Back to lobby", nothing else. */
-  async expectResultActions(): Promise<void> {
+  /**
+   * The game-over panel's actions: "View board" and "Back to lobby", plus "Copy replay link" for
+   * a game with Spectators On (the default since frontend #204), nothing else: no rematch.
+   */
+  async expectResultActions({ spectators = true }: { spectators?: boolean } = {}): Promise<void> {
     await expect(this.gameOver.getByRole('button', { name: 'View board' })).toBeVisible();
     await expect(this.gameOver.getByRole('link', { name: 'Back to lobby' })).toBeVisible();
-    await expect(this.gameOver.getByRole('button')).toHaveCount(1);
+    const names = spectators ? ['Copy replay link', 'View board'] : ['View board'];
+    await expect(this.gameOver.getByRole('button')).toHaveText(names);
     await expect(this.gameOver.getByText(/rematch|new game/i)).toHaveCount(0);
   }
 

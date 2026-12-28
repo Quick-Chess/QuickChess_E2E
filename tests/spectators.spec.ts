@@ -15,7 +15,7 @@ const WATCHING = 'You’re watching this game.';
  */
 async function startPublicGame(white: Player, black: Player): Promise<string> {
   await white.lobby.goto();
-  const gameId = await white.lobby.createGame('white', { public: true });
+  const gameId = await white.lobby.createGame('white', { spectators: true });
   await white.game.expectWaitingForOpponent();
   await black.page.goto(`/game/${gameId}`);
   await black.page.getByRole('button', { name: 'Join as player' }).click();
@@ -78,19 +78,23 @@ test('Flip board shows the game from Black’s side', async ({ white, black, ext
 });
 
 // Watching is its own path (backend #243, frontend #203): a spectator never takes the seat.
-test('a waiting public game: Watch, no seat to take; the game starts when someone joins by link', async ({
+test('a waiting game watched from Spectate: no seat to take; the game starts when someone joins by link', async ({
   white,
   black,
   extraPlayer,
 }) => {
   await white.lobby.goto();
-  const gameId = await white.lobby.createGame('white', { public: true });
+  const gameId = await white.lobby.createGame('white', { spectators: true });
   await white.game.expectWaitingForOpponent();
   const visitor = await extraPlayer();
 
+  // Its link offers only the seat (frontend #204); the Spectate list watches it.
   await visitor.page.goto(`/game/${gameId}`);
-  await expect(visitor.page.getByRole('heading', { name: 'Join or watch' })).toBeVisible();
-  await visitor.page.getByRole('button', { name: 'Watch' }).click();
+  await expect(visitor.page.getByRole('heading', { name: 'Join this game?' })).toBeVisible();
+  await expect(visitor.page.getByRole('button', { name: 'Watch' })).toHaveCount(0);
+  await visitor.page.goto('/spectate');
+  await visitor.page.getByRole('switch', { name: 'Hide waiting games' }).click();
+  await visitor.page.getByRole('link', { name: `Spectate game ${gameId}` }).click();
 
   await expect(visitor.page.getByText(WATCHING)).toBeVisible();
   await expect(

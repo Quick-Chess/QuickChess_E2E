@@ -153,7 +153,7 @@ test('two visitors take the one empty seat at once: one plays, the other is 409 
 });
 
 test.describe('watching on the game WebSocket', () => {
-  test('a spectator: its own state, the count, every move; never presence', async ({
+  test('a spectator: its own state, the count, every move, both players’ presence', async ({
     newPlayer,
     openSocket,
   }) => {
@@ -174,6 +174,10 @@ test.describe('watching on the game WebSocket', () => {
     await spectator.nextState((game) => game.moves.length === 2);
 
     expect(spectator.received.filter((m) => m.type === 'opponent_presence')).toEqual([]);
+    // Which players have the game open, as the players hear it (backend #220).
+    expect(await spectator.seen('presence', (m) => m.white && m.black)).toBeTruthy();
+    ws.black.close();
+    expect(await spectator.seen('presence', (m) => m.white && !m.black)).toBeTruthy();
     spectator.close();
   });
 

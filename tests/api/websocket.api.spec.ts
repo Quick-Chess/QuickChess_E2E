@@ -12,6 +12,8 @@ const CLOSE = {
   /** Backend #201: a private game, to someone who isn't one of its players. */
   GAME_PRIVATE: 4403,
   SESSION_ENDED: 4409,
+  /** Backend #220: the same player opened the game on another connection, which has it now. */
+  GAME_OPENED_ELSEWHERE: 4410,
   GAME_ENDED: 4000,
 };
 
@@ -221,15 +223,48 @@ test('presence: the opponent leaving and coming back is announced, with the time
   back.close();
 });
 
-test('logging out closes the open game connection at once, and a new one is refused', async ({
+test('logging out leaves the open game connection playing; a new one is refused', async ({
   game,
 }) => {
-  // A sign-out is one of the two things that end a game connection mid-game (backend #163).
+  // The session is checked only when a connection opens (backend #220).
   const { gameId, white, ws } = await game();
   await ws.white.move('e2e4', 1);
   const cookie = await white.cookie();
   expect((await white.http.post('/api/auth/sign-out')).status()).toBe(200);
-  expect(await ws.white.closed).toEqual({ code: CLOSE.SESSION_ENDED, reason: 'Signed out' });
+  await ws.black.move('e7e5', 2);
+  expect(await ws.white.move('g1f3', 3)).toMatchObject({ status: 'active' });
   const again = await GameSocket.connect(gameId, { cookie });
   expect(await again.closed).toEqual({ code: CLOSE.AUTH_FAILED, reason: 'Not logged in' });
+});
+
+test('the same game opened again (another tab or device) takes it over: the old one gets 4410', async ({
+  game,
+}) => {
+  const { gameId, white, ws } = await game();
+  await ws.white.move('e2e4', 1);
+
+  const second = await GameSocket.join(gameId, white);
+
+  expect(await ws.white.closed).toEqual({
+    code: CLOSE.GAME_OPENED_ELSEWHERE,
+    reason: 'Game opened on another device',
+  });
+  // White was never away: Black sees no presence change, and the new connection plays on.
+  await ws.black.move('e7e5', 2);
+  expect(await second.move('g1f3', 3)).toMatchObject({ disconnectMsLeft: { white: null } });
+  expect(ws.black.received.filter((m) => m.type === 'opponent_presence' && !m.connected)).toEqual(
+    [],
+  );
+  second.close();
+});
+
+test("presence (backend #220): both players' presence, on connecting and when a player leaves", async ({
+  game,
+}) => {
+  const { ws } = await game();
+  expect(await ws.white.seen('presence', (m) => m.white && m.black)).toBeTruthy();
+
+  ws.black.close();
+
+  expect(await ws.white.seen('presence', (m) => m.white && !m.black)).toBeTruthy();
 });

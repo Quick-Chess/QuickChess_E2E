@@ -44,10 +44,14 @@ export class LobbyPage {
     await this.page.getByRole('button', { name: 'Join game' }).click();
   }
 
-  /** Joins by the id (or a pasted link) and waits for the game. */
+  /**
+   * Joins by the id (or a pasted link): the game page opens and asks first (backend #222), and
+   * **Join as player** is pressed.
+   */
   async join(gameIdOrLink: string): Promise<void> {
     await this.tryJoin(gameIdOrLink);
     await expect(this.page).toHaveURL(GAME_URL);
+    await this.page.getByRole('button', { name: 'Join as player' }).click();
   }
 
   async expectJoinError(message: string): Promise<void> {

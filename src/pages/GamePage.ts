@@ -30,9 +30,28 @@ export class GamePage {
     this.actions = page.getByRole('toolbar', { name: 'Game actions' });
   }
 
+  /**
+   * Opens the game. Someone who isn't one of its players is asked first (backend #222): a waiting
+   * game's **Join as player** is pressed.
+   */
   async goto(gameId: string): Promise<void> {
     await this.page.goto(`/game/${gameId}`);
+    await this.joinIfAsked();
     await expect(this.board).toBeVisible();
+  }
+
+  /** "Join this game?" / "Join or watch" on screen: press Join as player. A player's game: nothing. */
+  async joinIfAsked(): Promise<void> {
+    const join = this.page.getByRole('button', { name: 'Join as player' });
+    await expect(this.board.or(join).first()).toBeVisible();
+    if (await join.isVisible()) await join.click();
+  }
+
+  /** "Watch this game?" (a public game being played, backend #222): press Watch. */
+  async watch(gameId: string): Promise<void> {
+    await this.page.goto(`/game/${gameId}`);
+    await expect(this.page.getByRole('heading', { name: 'Watch this game?' })).toBeVisible();
+    await this.page.getByRole('button', { name: 'Watch' }).click();
   }
 
   /** The id of the game on screen. */

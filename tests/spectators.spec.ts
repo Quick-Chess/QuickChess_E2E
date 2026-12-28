@@ -33,6 +33,13 @@ test('a third person watches a public game live to the end; the players see “1
   const viewer = await extraPlayer();
 
   await viewer.page.goto(`/game/${gameId}`);
+  // Asked first (backend #222): the players' names, and nothing to join.
+  await expect(viewer.page.getByRole('heading', { name: 'Watch this game?' })).toBeVisible();
+  await expect(
+    viewer.page.getByText(`${white.name} (White) against ${black.name} (Black)`),
+  ).toBeVisible();
+  await expect(white.page.getByText('1 watching')).toHaveCount(0); // not watching yet
+  await viewer.page.getByRole('button', { name: 'Watch' }).click();
 
   await expect(viewer.page.getByText(WATCHING)).toBeVisible();
   await expect(viewer.page.getByText('White to move.')).toBeVisible();
@@ -59,7 +66,7 @@ test('a third person watches a public game live to the end; the players see “1
 test('Flip board shows the game from Black’s side', async ({ white, black, extraPlayer }) => {
   const gameId = await startPublicGame(white, black);
   const viewer = await extraPlayer();
-  await viewer.page.goto(`/game/${gameId}`);
+  await viewer.game.watch(gameId);
   await expect(viewer.page.getByText(WATCHING)).toBeVisible();
   const whiteBox = () => viewer.game.square('e1').boundingBox();
   const blackBox = () => viewer.game.square('e8').boundingBox();

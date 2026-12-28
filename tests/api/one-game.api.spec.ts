@@ -3,6 +3,7 @@ import {
   createGame,
   expectError,
   getJson,
+  GameSocket,
   newHttpClient,
   type ApiPlayer,
 } from '../../src/api-client.ts';
@@ -59,14 +60,16 @@ test.describe('while you have a game waiting for an opponent', () => {
     );
   });
 
-  test('joining someone else’s game → 409 GAME_IN_PROGRESS; both games stay as they were', async ({
+  test('opening someone else’s game → 409 GAME_IN_PROGRESS (its socket: 4431); both games stay', async ({
     newPlayer,
   }) => {
     const [alice, bob] = [await newPlayer(), await newPlayer()];
     const mine = await createGame(alice);
     const theirs = await createGame(bob, 'black');
 
-    await expectInProgress(await alice.http.post(`/games/${theirs}/join`), mine, 'waiting');
+    await expectInProgress(await alice.http.get(`/games/${theirs}`), mine, 'waiting');
+    const socket = await GameSocket.connect(theirs, { cookie: await alice.cookie() });
+    expect((await socket.closed).code).toBe(4431);
 
     expect(await getJson(alice, `/games/${mine}`)).toMatchObject({ status: 'waiting' });
     expect(await getJson(bob, `/games/${theirs}`)).toMatchObject({
@@ -81,10 +84,12 @@ test.describe('while you have a game waiting for an opponent', () => {
     const alice = await newPlayer();
     const mine = await createGame(alice);
 
-    const again = await alice.http.post(`/games/${mine}/join`);
-
-    expect(again.status()).toBe(200);
+    const again = await alice.http.get(`/games/${mine}`);
     expect(await body(again)).toMatchObject({ gameId: mine, status: 'waiting', black: null });
+    // Its socket: the player's state at once, no offer (backend #222).
+    const socket = await GameSocket.join(mine, alice);
+    expect(socket.received.map((m) => m.type)).not.toContain('seat_available');
+    socket.close();
   });
 });
 
@@ -98,9 +103,9 @@ test.describe('while you are playing a game', () => {
     await expectInProgress(await black.http.post('/games', { data: {} }), gameId, 'active');
   });
 
-  // The order of the join checks (backend #175): your own game first, then another game, then
-  // the seats. So a player with a game hears about it even at a full game.
-  test('joining a waiting game or a full one → 409 GAME_IN_PROGRESS, pointing at yours', async ({
+  // The order of the checks (backend #175): your own game first, then another game, then the
+  // seats. So a player with a game hears about it even at a full game.
+  test('opening a waiting game or a full one → 409 GAME_IN_PROGRESS, pointing at yours', async ({
     game,
     newPlayer,
   }) => {
@@ -108,8 +113,8 @@ test.describe('while you are playing a game', () => {
     const waiting = await createGame(await newPlayer());
     const full = await game();
 
-    await expectInProgress(await white.http.post(`/games/${waiting}/join`), gameId, 'active');
-    await expectInProgress(await white.http.post(`/games/${full.gameId}/join`), gameId, 'active');
+    await expectInProgress(await white.http.get(`/games/${waiting}`), gameId, 'active');
+    await expectInProgress(await white.http.get(`/games/${full.gameId}`), gameId, 'active');
   });
 
   test('a game against the computer counts too: no game against a person meanwhile', async ({
@@ -124,7 +129,7 @@ test.describe('while you are playing a game', () => {
     const someone = await createGame(await newPlayer());
 
     await expectInProgress(await player.http.post('/games', { data: {} }), gameId, 'active');
-    await expectInProgress(await player.http.post(`/games/${someone}/join`), gameId, 'active');
+    await expectInProgress(await player.http.get(`/games/${someone}`), gameId, 'active');
   });
 });
 
@@ -154,6 +159,7 @@ test.describe('GET /me/game: your game, one at most', () => {
   test('null, then your waiting game, then the game being played; never someone else’s', async ({
     newPlayer,
     openSocket,
+    takeSeat,
   }) => {
     const [alice, bob, carol] = [await newPlayer(), await newPlayer(), await newPlayer()];
     expect(await getJson(alice, '/me/game')).toBeNull();
@@ -170,8 +176,8 @@ test.describe('GET /me/game: your game, one at most', () => {
       createdAt: expect.any(String),
     });
 
-    await bob.http.post(`/games/${gameId}/join`);
     const ws = await openSocket(gameId, alice);
+    await takeSeat(gameId, bob);
     await ws.move('e2e4', 1);
     expect(await getJson(alice, '/me/game')).toMatchObject({
       gameId,

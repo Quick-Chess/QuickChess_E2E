@@ -11,8 +11,8 @@ import { config } from '../../src/config.ts';
 
 /**
  * Public games, part 1 (backend #201, E2E #57): public or private at creation, what a game link
- * answers to someone who isn't a player, watching on the game WebSocket, and a spectator taking
- * the empty seat on the same connection. Close codes: backend src/websocket/protocol.ts.
+ * answers to someone who isn't a player, watching on the game WebSocket (the offer, then 'watch',
+ * backend #222), and a spectator taking the empty seat on the same connection ('join'). Close codes: backend src/websocket/protocol.ts.
  */
 
 const CLOSE = { GAME_ENDED: 4000, GAME_PRIVATE: 4403, SPECTATORS_FULL: 4430 };
@@ -24,17 +24,12 @@ async function playedGame(
 ): Promise<{ gameId: string; white: ApiPlayer; black: ApiPlayer }> {
   const [white, black] = [await newPlayer(), await newPlayer()];
   const gameId = await createGame(white, 'white', visibility);
-  expect((await black.http.post(`/games/${gameId}/join`)).status()).toBe(200);
+  (await GameSocket.takeSeat(gameId, black)).close(); // seated; the tests connect as they need
   return { gameId, white, black };
 }
 
-/** Connects as a spectator and waits for the opening messages. */
-async function watch(gameId: string, player: ApiPlayer): Promise<GameSocket> {
-  const socket = await GameSocket.connect(gameId, { cookie: await player.cookie() });
-  await socket.next('authenticated');
-  expect(await socket.next('game_state')).toMatchObject({ role: 'spectator', yourColor: null });
-  return socket;
-}
+/** Connects, answers the offer with 'watch' (backend #222) and waits for the spectator's state. */
+const watch = (gameId: string, player: ApiPlayer) => GameSocket.watch(gameId, player);
 
 test.describe('public or private, chosen at creation', () => {
   test('private unless asked; public as asked; anything else is 400', async ({ newPlayer }) => {
@@ -137,19 +132,51 @@ test.describe('GET /games/:id for someone who isn’t a player', () => {
   });
 });
 
-test('two visitors take the one empty seat at once: one plays, the other is 409 GAME_FULL', async ({
+test('two visitors take the one empty seat at once: one plays, the other is offered watching', async ({
   newPlayer,
 }) => {
   const [creator, first, second] = [await newPlayer(), await newPlayer(), await newPlayer()];
   const gameId = await createGame(creator, 'white', 'public');
+  const visitors = [
+    await GameSocket.connect(gameId, { cookie: await first.cookie() }),
+    await GameSocket.connect(gameId, { cookie: await second.cookie() }),
+  ];
+  for (const visitor of visitors) {
+    expect(await visitor.nextOffer()).toEqual({ type: 'seat_available', canWatch: true });
+  }
 
-  const answers = await Promise.all(
-    [first, second].map((player) => player.http.post(`/games/${gameId}/join`)),
+  for (const visitor of visitors) visitor.send({ type: 'join' });
+
+  const outcomes = await Promise.all(
+    visitors.map(async (visitor) => {
+      const answer = await visitor.next(['game_state', 'seat_taken']);
+      return answer.type === 'game_state' ? 'seated' : 'seat_taken';
+    }),
   );
+  expect([...outcomes].sort()).toEqual(['seat_taken', 'seated']);
+  // The one who lost still has the connection, and watches on it.
+  const loser = visitors[outcomes.indexOf('seat_taken')]!;
+  loser.send({ type: 'watch' });
+  expect(await loser.next('game_state')).toMatchObject({
+    role: 'spectator',
+    game: { status: 'active' },
+  });
+  for (const visitor of visitors) visitor.close();
+});
 
-  expect(answers.map((answer) => answer.status()).sort()).toEqual([200, 409]);
-  const refused = answers.find((answer) => answer.status() === 409)!;
-  await expectError(refused, 409, 'GAME_FULL');
+test("'watch' on a private game: GAME_PRIVATE; the seat is still offered", async ({
+  newPlayer,
+}) => {
+  const [creator, visitor] = [await newPlayer(), await newPlayer()];
+  const gameId = await createGame(creator, 'white', 'private');
+  const socket = await GameSocket.connect(gameId, { cookie: await visitor.cookie() });
+  expect(await socket.nextOffer()).toEqual({ type: 'seat_available', canWatch: false });
+
+  socket.send({ type: 'watch' });
+
+  await socket.nextError('GAME_PRIVATE');
+  expect(socket.received.filter((m) => m.type === 'game_state')).toEqual([]);
+  socket.close();
 });
 
 test.describe('watching on the game WebSocket', () => {
@@ -217,7 +244,7 @@ test.describe('watching on the game WebSocket', () => {
     const visitor = await newPlayer();
     const spectator = await watch(gameId, visitor);
 
-    expect((await visitor.http.post(`/games/${gameId}/join`)).status()).toBe(200);
+    spectator.send({ type: 'join' });
 
     // The same connection becomes the player's: their colour, and the opponent's presence (sent
     // just before that state).
@@ -258,6 +285,9 @@ test.describe('watching on the game WebSocket', () => {
     const oneMore = await GameSocket.connect(gameId, {
       cookie: await (await newPlayer()).cookie(),
     });
+    // Offered watching like anyone; refused when they answer (backend #222).
+    expect(await oneMore.nextOffer()).toEqual({ type: 'seat_taken' });
+    oneMore.send({ type: 'watch' });
 
     expect((await oneMore.closed).code).toBe(CLOSE.SPECTATORS_FULL);
     // A player still gets in, and a watcher's place is free again once they leave.

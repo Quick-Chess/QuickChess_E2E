@@ -1,8 +1,13 @@
 import type { APIResponse } from '@playwright/test';
-import { body, createGame, expectError, newHttpClient } from '../../src/api-client.ts';
+import { body, createGame, expectError, GameSocket, newHttpClient } from '../../src/api-client.ts';
 import { expect, test } from '../../src/api-fixtures.ts';
 
-/** Games over HTTP: create, read (its players only), join, cancel. */
+/**
+ * Games over HTTP: create, read (its players only), cancel. Joining is on the game's WebSocket
+ * (backend #222): `POST /games/:id/join` is gone.
+ */
+
+const CLOSE = { GAME_PRIVATE: 4403, PLAYING_ANOTHER_GAME: 4431 };
 
 const GAME_ID = /^[A-Za-z0-9]{8}$/;
 /** Well-formed, but no such game. */
@@ -51,6 +56,7 @@ async function errorWithoutRequestId(response: APIResponse) {
 // answers pass; the follow-up keeps only the new ones (#57, #59).
 test('a live game: its players read it with their colour; signed out 401; anyone else nothing of it', async ({
   newPlayer,
+  takeSeat,
 }) => {
   const [white, black, stranger] = [await newPlayer(), await newPlayer(), await newPlayer()];
   const gameId = await createGame(white);
@@ -85,7 +91,7 @@ test('a live game: its players read it with their colour; signed out 401; anyone
   expect(waitingBody).not.toHaveProperty('moves');
   expect(waitingBody).not.toHaveProperty('clock');
 
-  await black.http.post(`/games/${gameId}/join`);
+  await takeSeat(gameId, black);
   expect(await body(await white.http.get(`/games/${gameId}`))).toMatchObject({
     status: 'active',
     yourColor: 'white',
@@ -107,30 +113,96 @@ test('a live game: its players read it with their colour; signed out 401; anyone
   await expectError(await stranger.http.get('/games/abc'), 400, 'VALIDATION_ERROR');
 });
 
-test('joining: the empty seat; your own game again is fine; a third player is 409 GAME_FULL', async ({
+test('joining over the WebSocket (backend #222): the offer, then join; nothing before it', async ({
   newPlayer,
+  openSocket,
 }) => {
-  const [white, black, third] = [await newPlayer(), await newPlayer(), await newPlayer()];
+  const [white, black] = [await newPlayer(), await newPlayer()];
   const gameId = await createGame(white);
+  const creator = await openSocket(gameId, white);
 
-  const joined = await black.http.post(`/games/${gameId}/join`);
-  expect(joined.status()).toBe(200);
-  expect(await joined.json()).toMatchObject({
-    status: 'active',
+  const visitor = await GameSocket.connect(gameId, { cookie: await black.cookie() });
+  await visitor.next('authenticated');
+  // A private game: the seat only, no watching. Nothing of the game until the answer.
+  expect(await visitor.nextOffer()).toEqual({ type: 'seat_available', canWatch: false });
+  visitor.send({ type: 'move', from: 'e2', to: 'e4' });
+  await visitor.nextError('NOT_A_PLAYER');
+  expect(visitor.received.filter((m) => m.type === 'game_state')).toEqual([]);
+
+  visitor.send({ type: 'join' });
+  expect(await visitor.next('game_state')).toMatchObject({
+    role: 'player',
     yourColor: 'black',
-    white: { name: white.account.username },
+    game: {
+      status: 'active',
+      white: { name: white.account.username },
+      black: { name: black.account.username },
+    },
+  });
+  expect(await creator.nextState((game) => game.status === 'active')).toMatchObject({
     black: { name: black.account.username },
   });
-  const again = await white.http.post(`/games/${gameId}/join`);
-  expect(again.status()).toBe(200);
-  expect((await body(again)).yourColor).toBe('white');
+  visitor.close();
+});
 
-  await expectError(await third.http.post(`/games/${gameId}/join`), 409, 'GAME_FULL');
-  await expectError(await third.http.post(`/games/${UNKNOWN_ID}/join`), 404, 'GAME_NOT_FOUND');
+test('POST /games/:id/join is gone (backend #222): 404, and the seat stays empty', async ({
+  newPlayer,
+}) => {
+  const [white, black] = [await newPlayer(), await newPlayer()];
+  const gameId = await createGame(white);
+
+  await expectError(await black.http.post(`/games/${gameId}/join`), 404, 'ROUTE_NOT_FOUND');
+  expect(await body(await white.http.get(`/games/${gameId}`))).toMatchObject({
+    status: 'waiting',
+    black: null,
+  });
+});
+
+test('two people join a private game at once: one plays; the other gets GAME_FULL, then 4403', async ({
+  newPlayer,
+}) => {
+  const [creator, first, second] = [await newPlayer(), await newPlayer(), await newPlayer()];
+  const gameId = await createGame(creator, 'white', 'private');
+  const visitors = [
+    await GameSocket.connect(gameId, { cookie: await first.cookie() }),
+    await GameSocket.connect(gameId, { cookie: await second.cookie() }),
+  ];
+  for (const visitor of visitors) await visitor.nextOffer();
+
+  for (const visitor of visitors) visitor.send({ type: 'join' });
+
+  const outcomes = await Promise.all(
+    visitors.map(async (visitor) => {
+      const answer = await visitor.next(['game_state', 'error']);
+      return answer.type === 'game_state' ? 'seated' : answer.code;
+    }),
+  );
+  expect([...outcomes].sort()).toEqual(['GAME_FULL', 'seated']);
+  const loser = visitors[outcomes.indexOf('GAME_FULL')]!;
+  expect((await loser.closed).code).toBe(CLOSE.GAME_PRIVATE);
+  for (const visitor of visitors) visitor.close();
+});
+
+test('someone with a game of their own may not join another: closed with 4431', async ({
+  newPlayer,
+}) => {
+  const [alice, bob] = [await newPlayer(), await newPlayer()];
+  await createGame(alice);
+  const theirs = await createGame(bob);
+
+  const socket = await GameSocket.connect(theirs, { cookie: await alice.cookie() });
+
+  expect((await socket.closed).code).toBe(CLOSE.PLAYING_ANOTHER_GAME);
+  // Bob created it as White: the empty seat is Black's, and it stays empty.
+  expect(await body(await bob.http.get(`/games/${theirs}`))).toMatchObject({
+    status: 'waiting',
+    black: null,
+  });
 });
 
 test('cancelling: only the creator, only before anyone joined; then the game is gone', async ({
   newPlayer,
+  takeSeat,
 }) => {
   const [creator, other] = [await newPlayer(), await newPlayer()];
   const waiting = await createGame(creator);
@@ -142,7 +214,7 @@ test('cancelling: only the creator, only before anyone joined; then the game is 
   await expectError(await creator.http.get(`/games/${waiting}`), 404, 'GAME_NOT_FOUND');
 
   const active = await createGame(creator);
-  await other.http.post(`/games/${active}/join`);
+  await takeSeat(active, other);
   await expectError(await creator.http.delete(`/games/${active}`), 409, 'GAME_NOT_WAITING');
 });
 

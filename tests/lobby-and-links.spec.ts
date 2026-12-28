@@ -104,7 +104,7 @@ test('the lobby: Play, Private game, Spectate, Play vs computer, Have a code?; S
   await expect(white.page.getByText(/Anyone signed in can watch it live/)).toBeVisible();
 });
 
-test('a game being played with Spectators On (the default), opened by link → “Watch this game?”', async ({
+test('a game being played with Spectators On (the default), opened by link → watched at once (#208)', async ({
   white,
   black,
   extraPlayer,

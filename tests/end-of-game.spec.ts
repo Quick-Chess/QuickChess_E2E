@@ -28,6 +28,18 @@ test('the popup: the result, View board and Back to lobby, no rematch; View boar
   await black.pastGames.expectSavedGameOpen(gameId);
 });
 
+test('Spectators Off: the popup has no Copy replay link, only View board and Back to lobby', async ({
+  white,
+  black,
+}) => {
+  await startGame(white, black, { spectators: false });
+  await white.game.play(OPENING[0]);
+  await black.game.resign();
+
+  await white.game.expectResult('You won', 'Black resigned.');
+  await white.game.expectResultActions({ spectators: false });
+});
+
 test("Back to lobby opens the lobby; the game's link and a reload then open the saved game", async ({
   white,
   black,

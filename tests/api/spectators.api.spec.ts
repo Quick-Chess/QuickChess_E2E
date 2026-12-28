@@ -234,6 +234,20 @@ test.describe('watching on the game WebSocket', () => {
     spectator.close();
   });
 
+  test("a player's 'watch' is refused with ALREADY_A_PLAYER; still the player, nobody counted", async ({
+    newPlayer,
+    openSocket,
+  }) => {
+    const { gameId, white } = await playedGame(newPlayer, 'public');
+    const ws = await openSocket(gameId, white);
+
+    ws.send({ type: 'watch' });
+
+    await ws.nextError('ALREADY_A_PLAYER');
+    // Still White on the same connection: the move is played; the game has no spectator.
+    expect(await ws.move('e2e4', 1)).toMatchObject({ spectators: 0 });
+  });
+
   test('a spectator who takes the empty seat keeps the connection, and plays on it', async ({
     newPlayer,
     openSocket,

@@ -154,6 +154,9 @@ jobs:
           # TRUST_PROXY_HOPS: required since Quick-Chess/QuickChess_Backend#6 (issue #46): how many proxies
           # in front of the backend add to X-Forwarded-For. 0: scripts/tls-proxy.mjs passes headers on
           # unchanged, so the backend ignores the header and uses the connected address.
+          # PLAY_SEARCH_TIMEOUT_MS: a Play search lasts 15 s instead of 5 minutes (Quick-Chess/QuickChess_Backend#242,
+          # issue #83), so tests/play.spec.ts can see one end with "No opponent found". Older backends ignore it.
+          export PLAY_SEARCH_TIMEOUT_MS=15000
           export TRUST_PROXY_HOPS=0
           # Sign-in and sign-up limits per IP address (Quick-Chess/QuickChess_Backend#5, issue #49):
           # read from X-Real-IP, which only nginx sets. Here every browser and API test shares one

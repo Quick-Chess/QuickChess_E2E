@@ -58,6 +58,23 @@ export class LobbyPage {
     await expect(this.page.getByRole('alert').filter({ hasText: message })).toBeVisible();
   }
 
+  /**
+   * Presses Play (Quick-Chess/QuickChess_Backend#242): the game page opens, matched (the board)
+   * or searching. Returns the game's id.
+   */
+  async play(): Promise<string> {
+    await this.page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(this.page).toHaveURL(GAME_URL);
+    const id = GAME_URL.exec(this.page.url())?.[1];
+    if (!id) throw new Error(`No game id in ${this.page.url()}`);
+    return id;
+  }
+
+  /** The one-time line at the top of the lobby, e.g. "Search cancelled." (frontend #202). */
+  notice(text: string) {
+    return this.page.getByText(text, { exact: true });
+  }
+
   /** Your game's card in "Your current game" (one at most, backend #175). */
   currentGame(gameId: string) {
     return this.page.locator(`a[href="/game/${gameId}"]`);

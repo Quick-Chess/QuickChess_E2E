@@ -302,3 +302,17 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
 - **Not here:** Copy replay link's clipboard (the browser's permission prompt; the unit tests
   cover what is copied), the swipe (unit tests), and "Deleted player" (account deletion isn't
   built).
+
+## Step 18 — Play: end-to-end tests, one at a time (GitHub issue #83, backend #242, frontend #202)
+
+- **One file, in order, one worker** (`tests/play.spec.ts`, `mode: 'default'`): Play pairs any two
+  searchers on the server, so a search from a test running in parallel could take this test's
+  player. Only this file presses Play; every other spec makes games by link or against the
+  computer, which Play never matches. Each test leaves no search behind (matched, cancelled,
+  expired, or its page closed: the server ends a search the moment its page goes away). The API
+  checks of Play are in the same file for the same reason, not in `tests/api/`.
+- **A 15-second search in CI** (`PLAY_SEARCH_TIMEOUT_MS=15000` in `.github/workflows/e2e.yml`), so
+  the expiry is seen ("No opponent found", close `4001`). Against a server with the 5-minute default
+  (a local run) the two expiry tests skip.
+- **Colours are drawn at random:** the tests read who is White from the page (`expectMatched`)
+  and let White move.

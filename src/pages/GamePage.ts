@@ -40,7 +40,7 @@ export class GamePage {
     await expect(this.board).toBeVisible();
   }
 
-  /** "Join this game?" / "Join or watch" on screen: press Join as player. A player's game: nothing. */
+  /** "Join this game?" on screen: press Join as player. A player's game: nothing. */
   async joinIfAsked(): Promise<void> {
     const join = this.page.getByRole('button', { name: 'Join as player' });
     await expect(this.board.or(join).first()).toBeVisible();

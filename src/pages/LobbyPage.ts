@@ -16,21 +16,28 @@ export class LobbyPage {
     await expect(this.page.getByRole('heading', { name: 'Lobby' })).toBeVisible();
   }
 
+  /** The Private game card's Spectators switch (frontend #204): On by default. */
+  spectatorsSwitch() {
+    return this.page.getByRole('switch', { name: 'Spectators' });
+  }
+
   /**
-   * Creates a game with yourself as `side` (or a random colour); returns its 8-character id.
-   * `public`: anyone signed in with the link may watch (backend #201); otherwise the page's
-   * default, private.
+   * Creates a Private game with yourself as `side` (or a random colour); returns its id.
+   * `spectators`: On (anyone signed in may watch, and replay it) or Off (only the players,
+   * backend #201). Left out: the page's default, which must be On (frontend #204).
    */
-  async createGame(side: Side | 'random', { public: isPublic = false } = {}): Promise<string> {
+  async createGame(
+    side: Side | 'random',
+    { spectators }: { spectators?: boolean } = {},
+  ): Promise<string> {
     const label = { white: 'White', black: 'Black', random: 'Random' }[side];
     const option = this.page.getByRole('button', { name: new RegExp(`${label}$`) });
     await option.click();
     await expect(option).toHaveAttribute('aria-pressed', 'true');
-    if (isPublic) {
-      const publicly = this.page.getByRole('button', { name: 'Public', exact: true });
-      await publicly.click();
-      await expect(publicly).toHaveAttribute('aria-pressed', 'true');
-    }
+    const toggle = this.spectatorsSwitch();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    if (spectators === false) await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', String(spectators ?? true));
     await this.page.getByRole('button', { name: 'Create game' }).click();
     await expect(this.page).toHaveURL(GAME_URL);
     const id = GAME_URL.exec(this.page.url())?.[1];
@@ -38,7 +45,7 @@ export class LobbyPage {
     return id;
   }
 
-  /** Types the id (or a pasted link) into "Join a game" and presses Join. */
+  /** Types the id (or a pasted link) into "Have a code?" and presses Join. */
   async tryJoin(gameIdOrLink: string): Promise<void> {
     await this.page.getByLabel('Game ID or link').fill(gameIdOrLink);
     await this.page.getByRole('button', { name: 'Join game' }).click();

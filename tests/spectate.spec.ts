@@ -44,7 +44,7 @@ test.describe('Spectate in the browser', () => {
     extraPlayer,
   }) => {
     await white.lobby.goto();
-    const gameId = await white.lobby.createGame('white', { public: true });
+    const gameId = await white.lobby.createGame('white', { spectators: true });
     await black.game.goto(gameId);
     await white.game.expectYourMove();
     const viewer = await extraPlayer();
@@ -66,7 +66,7 @@ test.describe('Spectate in the browser', () => {
 
   test('a private game is never listed', async ({ white, black, extraPlayer }) => {
     await white.lobby.goto();
-    const gameId = await white.lobby.createGame('white');
+    const gameId = await white.lobby.createGame('white', { spectators: false });
     await black.game.goto(gameId);
     const viewer = await extraPlayer();
 
@@ -82,7 +82,7 @@ test.describe('Spectate in the browser', () => {
     extraPlayer,
   }) => {
     await white.lobby.goto();
-    const gameId = await white.lobby.createGame('white', { public: true });
+    const gameId = await white.lobby.createGame('white', { spectators: true });
     await white.game.expectWaitingForOpponent();
     const viewer = await extraPlayer();
     await viewer.page.goto('/spectate');

@@ -328,3 +328,15 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
 - **Changed:** a spectator no longer takes the seat. `spectators.spec.ts`: Watch, no Join button, the
   game appears when someone joins by link. `api/spectators.api.spec.ts`: a spectator's `join` →
   `NOT_A_PLAYER`, the seat stays empty.
+
+## Step 20 — Spectators On/Off and the link rules (GitHub issue #85, frontend #204, backend #247)
+
+- **`LobbyPage.createGame(side, { spectators })`** replaces `{ public }`. Left out, the page's default
+  is checked to be On; `false` switches it Off. `startGame` passes it through.
+- **Tests that need a private game say so** (`spectators: false`): "This game is private.", the
+  Spectators Off badge, never listed in Spectate. Every other game now has Spectators On, as a
+  person creating one would leave it.
+- **A waiting game's link asks only "Join this game?"**, even with Spectators On; watching a waiting
+  game goes through `/spectate` (Hide waiting games off, then Spectate).
+- **New:** the lobby's options in order with the switch On; a game being played with Spectators On
+  opened by a third person's link → "Watch this game?", then watching.

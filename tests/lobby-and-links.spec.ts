@@ -40,9 +40,10 @@ test('a pasted invite link works in the join box: the game page asks first, then
   const gameId = await white.lobby.createGame('white');
   await black.lobby.goto();
   await black.lobby.tryJoin(white.page.url());
-  // Nobody is seated by opening a link (backend #222).
+  // Nobody is seated by opening a link (backend #222); a link offers the seat only, even with
+  // Spectators On (frontend #204: waiting games are watched from Spectate).
   await expect(black.page.getByRole('heading', { name: 'Join this game?' })).toBeVisible();
-  await expect(black.page.getByRole('button', { name: 'Watch' })).toHaveCount(0); // private
+  await expect(black.page.getByRole('button', { name: 'Watch' })).toHaveCount(0);
   await white.game.expectWaitingForOpponent();
   await black.page.getByRole('button', { name: 'Join as player' }).click();
   await expect(black.page).toHaveURL(new RegExp(`/game/${gameId}$`));
@@ -71,15 +72,14 @@ test.describe('An invite link opened while logged out', () => {
   });
 });
 
-// A private game (the default) being played says so to anyone else (backend #201, frontend
-// #181); before them it said "This game already has two players." A public one is watched:
-// tests/spectators.spec.ts.
-test('a third player opening a full private game is turned away: “This game is private.”', async ({
+// A game with Spectators Off being played says so to anyone else (backend #201, frontend #181).
+// With Spectators On it is watched: tests/spectators.spec.ts.
+test('a third player opening a full game with Spectators Off is turned away: “This game is private.”', async ({
   white,
   black,
   extraPlayer,
 }) => {
-  const gameId = await startGame(white, black);
+  const gameId = await startGame(white, black, { spectators: false });
   const third = await extraPlayer();
 
   await third.page.goto(`/game/${gameId}`);
@@ -88,4 +88,32 @@ test('a third player opening a full private game is turned away: “This game is
   await expect(third.page.getByRole('link', { name: 'Go to the lobby' })).toBeVisible();
   await expect(third.game.board).toHaveCount(0);
   await white.game.expectYourMove(); // the game itself is untouched
+});
+
+// The lobby redesign (frontend #204): the options, in order, and Spectators On by default.
+test('the lobby: Play, Private game, Spectate, Play vs computer, Have a code?; Spectators On', async ({
+  white,
+}) => {
+  await white.lobby.goto();
+
+  const headings = white.page.getByRole('heading', { level: 2 });
+  await expect(
+    headings.filter({ hasText: /^(Play|Private game|Spectate|Have a code\?)$/ }),
+  ).toHaveText(['Play', 'Private game', 'Spectate', 'Have a code?']);
+  await expect(white.lobby.spectatorsSwitch()).toHaveAttribute('aria-checked', 'true');
+  await expect(white.page.getByText(/Anyone signed in can watch it live/)).toBeVisible();
+});
+
+test('a game being played with Spectators On (the default), opened by link → “Watch this game?”', async ({
+  white,
+  black,
+  extraPlayer,
+}) => {
+  const gameId = await startGame(white, black);
+  const third = await extraPlayer();
+
+  await third.game.watch(gameId);
+
+  await expect(third.page.getByText('You’re watching this game.')).toBeVisible();
+  await expect(white.page.getByText('1 watching')).toBeVisible();
 });

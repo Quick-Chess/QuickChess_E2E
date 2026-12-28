@@ -292,12 +292,16 @@ import { expect } from '@playwright/test';
 export { expect };
 
 /**
- * White creates a game, Black opens the invite link (as a friend would) and joins; both see the
- * game start. Returns the game id.
+ * White creates a game (Spectators as asked, else the default On), Black opens the invite link
+ * (as a friend would) and joins; both see the game start. Returns the game id.
  */
-export async function startGame(white: Player, black: Player): Promise<string> {
+export async function startGame(
+  white: Player,
+  black: Player,
+  options: { spectators?: boolean } = {},
+): Promise<string> {
   await white.lobby.goto();
-  const gameId = await white.lobby.createGame('white');
+  const gameId = await white.lobby.createGame('white', options);
   await white.game.expectWaitingForOpponent();
   await black.game.goto(gameId);
   await white.game.expectYourMove();

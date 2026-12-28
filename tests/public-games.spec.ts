@@ -12,7 +12,7 @@ import type { Page } from '@playwright/test';
 /** White creates a public game from the lobby; Black opens the link and joins. */
 async function startPublicGame(white: Player, black: Player): Promise<string> {
   await white.lobby.goto();
-  const gameId = await white.lobby.createGame('white', { public: true });
+  const gameId = await white.lobby.createGame('white', { spectators: true });
   await white.game.expectWaitingForOpponent();
   await black.page.goto(`/game/${gameId}`);
   await black.page.getByRole('button', { name: 'Join as player' }).click();
@@ -42,7 +42,7 @@ test('a public game: the result says so, with Copy replay link; anyone signed in
   await playMoves(white, black, FOOLS_MATE.moves);
 
   await white.game.expectResult('You lost', 'Checkmate');
-  await expect(white.game.gameOver).toContainText('Public · on both players’ profiles');
+  await expect(white.game.gameOver).toContainText('Spectators On · on both players’ profiles');
   await expect(white.game.gameOver.getByRole('button', { name: 'Copy replay link' })).toBeVisible();
 
   const viewer = await extraPlayer();
@@ -117,16 +117,19 @@ test.describe('profiles', () => {
   });
 });
 
-test('a private game: the Private badge, and never on the profile', async ({ white, black }) => {
-  const gameId = await startGame(white, black);
+test('a game with Spectators Off: the badge says so, and never on the profile', async ({
+  white,
+  black,
+}) => {
+  const gameId = await startGame(white, black, { spectators: false });
   await playMoves(white, black, FOOLS_MATE.moves);
 
   await black.game.expectResult('You won', 'Checkmate');
-  await expect(black.game.gameOver).toContainText('Private · only you two can see it');
+  await expect(black.game.gameOver).toContainText('Spectators Off · only you two can see it');
   await expect(black.game.gameOver.getByRole('button', { name: /replay link/ })).toHaveCount(0);
 
   const row = await black.pastGames.openWith(gameId);
-  await expect(row).toContainText('Private');
+  await expect(row).toContainText('Spectators Off');
   await row.click();
   await black.pastGames.expectSavedGameOpen(gameId);
 

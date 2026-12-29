@@ -47,11 +47,14 @@ export class GamePage {
     if (await join.isVisible()) await join.click();
   }
 
-  /** "Watch this game?" (a public game being played, backend #222): press Watch. */
+  /**
+   * Opens a game being played with Spectators On by its link: watched at once, with no "Watch this
+   * game?" card (frontend #208).
+   */
   async watch(gameId: string): Promise<void> {
     await this.page.goto(`/game/${gameId}`);
-    await expect(this.page.getByRole('heading', { name: 'Watch this game?' })).toBeVisible();
-    await this.page.getByRole('button', { name: 'Watch' }).click();
+    await expect(this.page.getByText('You’re watching this game.')).toBeVisible();
+    await expect(this.page.getByRole('heading', { name: 'Watch this game?' })).toHaveCount(0);
   }
 
   /** The id of the game on screen. */

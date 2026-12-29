@@ -340,3 +340,16 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   game goes through `/spectate` (Hide waiting games off, then Spectate).
 - **New:** the lobby's options in order with the switch On; a game being played with Spectators On
   opened by a third person's link → "Watch this game?", then watching.
+
+## Step 21 — A link to a game being played watches it at once (GitHub issue #89, frontend #208)
+
+- `GamePage.watch(gameId)` opens the link and expects watching at once, and no "Watch this game?"
+  card. Every test that watches by link goes through it, or (spectators.spec) checks the same.
+- Unchanged: a waiting game's link asks "Join this game?"; Spectators Off says "This game is
+  private."
+
+## Step 22 — A watched waiting game cancelled (GitHub issue #91, frontend #210)
+
+- `spectators.spec.ts`: the player creates a game, a friend watches it from Spectate (Hide waiting
+  games off), the player cancels it → without a reload, the friend sees "This game was closed" and
+  no board. The bug was the board staying until a reload.

@@ -175,9 +175,29 @@ export const pastGamesPageSchema = z.object({
   totalPages: z.number().int(),
 });
 
-export const pastGameDetailSchema = pastGameSchema.extend({
-  moves: z.array(z.object({ san: z.string() })),
+/** One saved game, to replay (backend PastGame): both sides, not `opponent`. */
+export const pastGameDetailSchema = z.object({
+  gameId,
+  white: playerSchema,
+  black: playerSchema,
+  yourColor: color,
+  result: resultSchema,
+  outcome,
+  timeControl: timeControlSchema,
+  finalClock: z.object({ whiteMs: z.number(), blackMs: z.number() }),
+  finalFen: z.string(),
+  movesPlayed: z.number().int(),
+  moves: z.array(liveMoveSchema.extend({ clockMsLeft: z.number() })),
+  rematchOf: z.string().nullable(),
+  bot: botSchema.nullable(),
+  takebacks: z.number().int(),
+  assisted: z.boolean(),
+  hintsUsed: z.number().int(),
   hintPlies: z.array(z.number().int()),
+  visibility: z.enum(['public', 'private']),
+  createdAt: isoDate,
+  startedAt: isoDate,
+  endedAt: isoDate,
 });
 
 export const statsResponseSchema = statsSchema;

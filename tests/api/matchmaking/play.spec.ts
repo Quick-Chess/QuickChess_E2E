@@ -27,7 +27,9 @@ test('a search: public, a Play game, with the time left to find someone', async 
 
   const { game } = await search(alice);
 
-  expect(game).toMatchObject({ visibility: 'public', matchmaking: true, black: null });
+  expect(game).toMatchObject({ visibility: 'public', matchmaking: true });
+  // The colour is random: the other seat is the empty one.
+  expect(game[game.yourColor === 'white' ? 'black' : 'white']).toBeNull();
   expect(game.searchMsLeft).toBeGreaterThan(0);
 });
 

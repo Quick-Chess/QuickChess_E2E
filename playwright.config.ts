@@ -43,8 +43,13 @@ export default defineConfig({
         ['html', { open: 'never', outputFolder: 'playwright-report' }],
         ['junit', { outputFile: 'test-results/junit.xml' }],
         ['json', { outputFile: 'test-results/results.json' }],
+        ['./src/reporting/api-timings-reporter.ts'],
       ]
-    : [['list'], ['html', { open: 'on-failure', outputFolder: 'playwright-report' }]],
+    : [
+        ['list'],
+        ['html', { open: 'on-failure', outputFolder: 'playwright-report' }],
+        ['./src/reporting/api-timings-reporter.ts'],
+      ],
   use: {
     baseURL: config.frontendUrl,
     serviceWorkers: 'block',

@@ -381,3 +381,28 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   `tests/ui/lobby/`; the readiness check from `pages.spec.ts` into the API suite.
 - **Nothing a test checks changed:** the same 184 tests with the same titles (compared with
   `playwright test --list`). Phases 2 and 3 (#104, #105) split combined tests and reuse accounts.
+
+## Step 25 — API scenarios: one behaviour per test, accounts shared per file (GitHub issue #104)
+
+- **One behaviour per test.** A test used to walk through several rules (create, then each
+  refusal, then the join…); a failure hid every rule after it, and the test outgrew the 30-second
+  limit on the slow test database. Each test now checks one rule, named in its title, in
+  arrange / act / assert blocks. Big files are split by what they cover (`games.spec.ts` into
+  create, read, join, cancel, current game and the two one-game files).
+- **Accounts shared per file** (`reusePlayers()`, `src/api/pool.ts`). A sign-up with its email
+  code costs about 6 s on the test database, most of a test's time. The file's tests run in order
+  on one worker (`mode: 'default'`), so its players never play two games at once; after each test
+  every socket is closed (before the fixtures' own teardown) and any game left is cancelled or
+  resigned, then `/me/game` is checked empty. Counts are compared before and after.
+  _Not taken:_ one pool per worker across files (a file's failure would leave others' players
+  mid-game); fixed accounts (one device per account signs the others out).
+- **Response schemas** (`src/api/schemas.ts`, zod, already a dependency), taken from the backend's
+  types and checked by `expectJson`: a field renamed or dropped fails the test that reads it.
+- **New coverage:** the email code's refusals; every route's access (public, players, admins);
+  helmet's headers, CORS and the cookie's flags (the API only: the website's headers come from
+  Amplify, which CI doesn't run); bad WebSocket input.
+- **Response times, reported, not enforced:** every request is timed by route
+  (`src/api/timing.ts`) and `api-timings-reporter.ts` writes the p50 / p95 / max per route into the
+  run's summary, warning when a route's p95 is over its budget (1 s; 5 s for sign-up and sign-in,
+  which hash the password and send an email). A limit that fails tests would fail every run on
+  the shared test database in Singapore (3 s sign-ups from CI), not the backend.

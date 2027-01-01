@@ -42,7 +42,14 @@ export default tseslint.config(
       // Steps use page objects whose expect…() methods assert inside.
       'playwright/expect-expect': [
         'error',
-        { assertFunctionPatterns: ['^expect', String.raw`\.expect\w*$`] },
+        {
+          // nextError/nextState (src/api/socket.ts) fail the test when the message doesn't come.
+          assertFunctionPatterns: [
+            '^expect',
+            String.raw`\.expect\w*$`,
+            String.raw`next(Error|State)$`,
+          ],
+        },
       ],
     },
   },

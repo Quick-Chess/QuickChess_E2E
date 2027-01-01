@@ -6,16 +6,19 @@
  * (CSRF check), exactly as a browser would be refused.
  */
 import { request, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { timed } from './timing.ts';
 import { config } from '#src/config/env.ts';
 import type { Account } from '#src/data/accounts.ts';
 
 export async function apiContext(): Promise<APIRequestContext> {
-  return request.newContext({
-    baseURL: config.apiUrl,
-    extraHTTPHeaders: { Origin: config.frontendUrl },
-    // CI: HTTPS with a throwaway self-signed certificate (scripts/tls-proxy.mjs).
-    ignoreHTTPSErrors: true,
-  });
+  return request
+    .newContext({
+      baseURL: config.apiUrl,
+      extraHTTPHeaders: { Origin: config.frontendUrl },
+      // CI: HTTPS with a throwaway self-signed certificate (scripts/tls-proxy.mjs).
+      ignoreHTTPSErrors: true,
+    })
+    .then(timed);
 }
 
 /**

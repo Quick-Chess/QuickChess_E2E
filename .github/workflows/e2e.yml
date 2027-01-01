@@ -147,13 +147,19 @@ jobs:
           # each on its own account; the default (3) would turn some away as "the computer is busy".
           export BOT_GAMES_ENABLED=true BOT_ENGINE=fake BOT_FAKE_LINE=e7e5,d8h4 MAX_BOT_GAMES=50
           # ADMIN_*: the default admin the backend creates at startup if missing, required since
-          # Quick-Chess/QuickChess_Backend#133 (issue #30). Generated here, not secrets: no test signs in
-          # as an admin, and a reusable workflow only sees the caller's secrets anyway. The first run
-          # after the test database's nightly cleanup creates e2e_admin; later runs find it and change
-          # nothing (its password included). Not "admin", so a developer's local default admin on the
-          # same database is never taken over.
-          export ADMIN_USERNAME=e2e_admin ADMIN_EMAIL=e2e-admin@example.com \
-            ADMIN_PASSWORD="$(openssl rand -hex 16)"
+          # Quick-Chess/QuickChess_Backend#133 (issue #30). A new one each run (and attempt), so its
+          # password is known: tests/ui/admin/admin.spec.ts signs in with it (frontend #153).
+          # Generated here, not secrets: a reusable workflow only sees the caller's secrets anyway.
+          # e2etmp_ like the other test accounts; the nightly cleanup deletes it after 7 days (admins
+          # too, backend #133). Never "admin", so a developer's local default admin on the same
+          # database is never taken over.
+          ADMIN_USERNAME="e2etmp_adm_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          ADMIN_PASSWORD="$(openssl rand -hex 16)"
+          echo "::add-mask::$ADMIN_PASSWORD"
+          export ADMIN_USERNAME ADMIN_PASSWORD ADMIN_EMAIL="$ADMIN_USERNAME@example.test"
+          # The suite's step reads them from here.
+          echo "E2E_ADMIN_USERNAME=$ADMIN_USERNAME" >> "$GITHUB_ENV"
+          echo "E2E_ADMIN_PASSWORD=$ADMIN_PASSWORD" >> "$GITHUB_ENV"
           # TRUST_PROXY_HOPS: required since Quick-Chess/QuickChess_Backend#6 (issue #46): how many proxies
           # in front of the backend add to X-Forwarded-For. 0: scripts/tls-proxy.mjs passes headers on
           # unchanged, so the backend ignores the header and uses the connected address.

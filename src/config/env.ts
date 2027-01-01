@@ -26,6 +26,13 @@ const schema = z.object({
    * (backend #18). The default is the one in the backend's .env.example.
    */
   TEST_VERIFICATION_CODE: z.string().default('123456'),
+  /**
+   * An admin account (the backend's ADMIN_USERNAME and ADMIN_PASSWORD), for the admin area's
+   * tests (tests/ui/admin/admin.spec.ts, frontend #153). CI makes a new one each run (e2e.yml).
+   * Not set: those tests are skipped.
+   */
+  E2E_ADMIN_USERNAME: z.string().min(1).optional(),
+  E2E_ADMIN_PASSWORD: z.string().min(1).optional(),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -39,4 +46,8 @@ export const config = {
   wsUrl: (parsed.data.WS_URL ?? parsed.data.API_URL.replace(/^http/, 'ws')).replace(/\/$/, ''),
   maxSpectatorsPerGame: parsed.data.MAX_SPECTATORS_PER_GAME,
   verificationCode: parsed.data.TEST_VERIFICATION_CODE,
+  admin:
+    parsed.data.E2E_ADMIN_USERNAME && parsed.data.E2E_ADMIN_PASSWORD
+      ? { username: parsed.data.E2E_ADMIN_USERNAME, password: parsed.data.E2E_ADMIN_PASSWORD }
+      : undefined,
 } as const;

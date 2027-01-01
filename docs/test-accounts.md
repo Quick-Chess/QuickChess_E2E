@@ -6,15 +6,16 @@ The tests of a spec file **share its accounts**: signed up by the first test tha
 used by the file's tests one after another (GitHub issues #22, #61, #104, #105). Tests that sign in,
 sign out or delete an account have new ones. All on the shared test database:
 
-| Account           | Plays                                             | Made by                                                                                          |
-| ----------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `e2etmp_w_…`      | White (Chromium, or the Android phone)            | the `white` / `phones` fixture (`src/fixtures/ui.ts`); shared by the file with `reuseAccounts()` |
-| `e2etmp_b_…`      | Black (Firefox, or the iPhone)                    | the `black` / `phones` fixture; shared likewise                                                  |
-| `e2etmp_…` (more) | anyone else                                       | `extraPlayer()`: the file's n-th extra account; `extraPlayer({ fresh: true })`: a new one        |
-| `e2etmp_…`        | players that start logged out                     | `signedIn: false`, sign-up tests: new for that test                                              |
-| none              | a visitor (public pages, the login redirect)      | `guest`: a browser with no account                                                               |
-| `e2etmp_…`        | the API suite's players, shared by one file       | `reusePlayers()` (`src/fixtures/api.ts`): signed up on first use                                 |
-| `e2etmp_…`        | API players whose session ends or who are deleted | `newPlayer()`: new for that test only                                                            |
+| Account                         | Plays                                             | Made by                                                                                                                                                                                |
+| ------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `e2etmp_w_…`                    | White (Chromium, or the Android phone)            | the `white` / `phones` fixture (`src/fixtures/ui.ts`); shared by the file with `reuseAccounts()`                                                                                       |
+| `e2etmp_b_…`                    | Black (Firefox, or the iPhone)                    | the `black` / `phones` fixture; shared likewise                                                                                                                                        |
+| `e2etmp_…` (more)               | anyone else                                       | `extraPlayer()`: the file's n-th extra account; `extraPlayer({ fresh: true })`: a new one                                                                                              |
+| `e2etmp_…`                      | players that start logged out                     | `signedIn: false`, sign-up tests: new for that test                                                                                                                                    |
+| none                            | a visitor (public pages, the login redirect)      | `guest`: a browser with no account                                                                                                                                                     |
+| `e2etmp_adm_<run id>_<attempt>` | the admin (`ui/admin/admin.spec.ts`, #95)         | the backend at startup, from `ADMIN_*` in `e2e.yml`: new each run; the suite gets it as `E2E_ADMIN_USERNAME` / `E2E_ADMIN_PASSWORD` and signs in once per worker (the `admin` fixture) |
+| `e2etmp_…`                      | the API suite's players, shared by one file       | `reusePlayers()` (`src/fixtures/api.ts`): signed up on first use                                                                                                                       |
+| `e2etmp_…`                      | API players whose session ends or who are deleted | `newPlayer()`: new for that test only                                                                                                                                                  |
 
 - **Why not shared more widely:**
   - one device per account (backend PR #163): a sign-in ends the account's other sessions, so a
@@ -44,3 +45,7 @@ sign out or delete an account have new ones. All on the shared test database:
 - **Deleted by the nightly cleanup** like all test data: the test database deletes accounts older
   than 7 days (backend #117).
 - **Never personal:** the test database is public.
+- **The admin account** is the one account the tests don't sign up: the backend creates it when
+  it starts (only an admin can make an admin). It is new each run, so its random password is known
+  to that run alone. Locally, set `E2E_ADMIN_USERNAME` and `E2E_ADMIN_PASSWORD` in `.env` to your
+  backend's admin to run those tests; without them they are skipped.

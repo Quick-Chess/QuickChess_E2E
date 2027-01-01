@@ -364,3 +364,10 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   `SignupPage.verifyEmail` does it on the page.
 - **Both work with apps from before #18**, where signing up logs in at once: this is merged first, and
   the nightly run must pass meanwhile. The two checks for that can go once both apps have it.
+
+## Step 24 — API tests: 60 seconds per test (GitHub issue #101, backend #18)
+
+- **Why:** a new account is now two requests (sign up, enter the code), about 3 seconds each in CI.
+  Four API tests that sign up several players went from 13–17 seconds to over their 30-second limit.
+- **The API project has no limit of its own any more:** the 60 seconds of every other test apply. The
+  10 seconds per check (`expect`) stay.

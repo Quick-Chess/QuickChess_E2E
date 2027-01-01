@@ -64,7 +64,6 @@ export default defineConfig({
     {
       name: 'api',
       testMatch: /tests[\\/]api[\\/].*\.api\.spec\.ts$/,
-      timeout: 30_000,
     },
   ],
 });

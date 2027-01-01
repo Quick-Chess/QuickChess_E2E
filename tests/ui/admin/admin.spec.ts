@@ -1,6 +1,6 @@
 /**
  * The admin area (frontend #153, backend #133): what a player sees at /admin, and the admin's
- * screens (Overview, Logs, Users, each scanned by axe) and actions (ban, lift a ban, sign a player
+ * screens (Overview with the bot numbers, Logs, Bot games, Users, each scanned by axe; #175) and actions (ban, lift a ban, sign a player
  * out everywhere), one behaviour per test.
  *
  * The admin account: config.admin (CI makes one per run, e2e.yml); without it the admin's tests
@@ -48,6 +48,29 @@ test.describe('as the admin', () => {
     await admin.admin.openOverview();
     await expect(adminLink(admin)).toBeVisible();
     await expectAccessible(admin.page, testInfo, 'admin overview');
+  });
+
+  test("the Overview shows the computer's games: the engine's state and the last 24 hours", async ({
+    admin,
+  }) => {
+    await admin.admin.openOverview();
+    await admin.admin.expectBotNumbers();
+  });
+
+  // The shared test database may or may not hold bot games in the range: the screen shows the
+  // totals or "No games against the computer in this range", and either passes. The numbers
+  // themselves are the frontend's unit tests.
+  test('Bot games: 7 days by default, loaded; accessible', async ({ admin }, testInfo) => {
+    await admin.admin.openOverview();
+    await admin.admin.openBotGames();
+    await expectAccessible(admin.page, testInfo, 'admin bot games');
+  });
+
+  test('Bot games: 30 days, kept in the link', async ({ admin }) => {
+    await admin.admin.openOverview();
+    await admin.admin.openBotGames();
+    await admin.admin.chooseBotRange('30 days');
+    await expect(admin.page).toHaveURL(/\/admin\/bots\?range=30d$/);
   });
 
   test('the Logs load; accessible', async ({ admin }, testInfo) => {

@@ -445,3 +445,12 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   new player (`extraPlayer({ fresh: true })`); the rest use the file's White.
 - **Local runs:** without `E2E_ADMIN_USERNAME` and `E2E_ADMIN_PASSWORD` the admin's tests are
   skipped; the player's tests always run.
+
+## Step 28 — The admin's bot monitoring (GitHub issue #97, frontend #175)
+
+- In `ui/admin/admin.spec.ts`, with the run's admin, one test each: the Overview's bot numbers
+  show; the Bot games screen opens at 7 days and is scanned by axe; 30 days is kept in the link
+  (`?range=30d`).
+- **Either answer:** the shared test database may or may not hold bot games in the range, so the
+  screen may show the totals or "No games against the computer in this range." Both pass; the
+  numbers themselves are checked by the frontend's unit tests.

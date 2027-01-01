@@ -1,20 +1,24 @@
 /**
  * Playwright settings. The apps must already be running (CI: .github/workflows/e2e.yml starts
- * them; locally: docs/running-locally.md). Settings come from src/config.ts.
+ * them; locally: docs/running-locally.md). Settings come from src/config/env.ts.
  *
- * Projects:
- *   setup  tests/global.setup.ts: the API is up and reaches its database. Accounts are made by
- *          each test (src/accounts.ts).
- *   e2e    every *.spec.ts, after setup. White plays in Chromium, Black in Firefox
- *          (src/fixtures.ts).
- *   api    tests/api/*.api.spec.ts: the HTTP API and the WebSocket protocol, no browser
- *          (src/api-fixtures.ts). Every test signs up its own throwaway accounts.
- *          Alone: npx playwright test --project=api
+ * Projects (the layout: docs/writing-tests.md):
+ *   setup        tests/setup/*.setup.ts: the API is up and reaches its database.
+ *   api          tests/api/<area>/*.spec.ts: the HTTP API and the WebSocket protocol, no browser
+ *                (src/fixtures/api.ts).
+ *   ui           tests/ui/<area>/*.spec.ts: real browsers. White plays in Chromium, Black in
+ *                Firefox (src/fixtures/ui.ts).
+ *   matchmaking  tests/api/matchmaking and tests/ui/matchmaking: every test that presses Play,
+ *                one at a time (Play pairs any two searchers on the server).
+ *   Alone: npm run test:api, test:ui, test:matchmaking.
  */
 import { defineConfig, devices } from '@playwright/test';
-import { config } from './src/config.ts';
+import { config } from '#src/config/env.ts';
 
 const CI = Boolean(process.env.CI);
+
+/** Every test that presses Play, in either suite. */
+const MATCHMAKING = /tests[\\/](api|ui)[\\/]matchmaking[\\/].*\.spec\.ts$/;
 
 export default defineConfig({
   testDir: 'tests',
@@ -54,17 +58,30 @@ export default defineConfig({
     locale: 'en-US',
   },
   projects: [
-    { name: 'setup', testMatch: /global\.setup\.ts/ },
+    { name: 'setup', testMatch: /tests[\\/]setup[\\/].*\.setup\.ts$/ },
     {
-      name: 'e2e',
+      name: 'api',
       dependencies: ['setup'],
-      testIgnore: /tests[\\/]api[\\/]/,
+      testMatch: /tests[\\/]api[\\/].*\.spec\.ts$/,
+      testIgnore: MATCHMAKING,
+      timeout: 30_000,
+    },
+    {
+      name: 'ui',
+      dependencies: ['setup'],
+      testMatch: /tests[\\/]ui[\\/].*\.spec\.ts$/,
+      testIgnore: MATCHMAKING,
       use: { ...devices['Desktop Chrome'] },
     },
     {
-      name: 'api',
-      testMatch: /tests[\\/]api[\\/].*\.api\.spec\.ts$/,
-      timeout: 30_000,
+      // One worker: Play pairs ANY two searchers on the server, so two Play tests running at once
+      // could be matched with each other's players (src/api/matchmaking.ts).
+      name: 'matchmaking',
+      dependencies: ['setup'],
+      testMatch: MATCHMAKING,
+      workers: 1,
+      fullyParallel: false,
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
 });

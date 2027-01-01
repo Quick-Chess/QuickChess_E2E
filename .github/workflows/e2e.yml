@@ -63,13 +63,13 @@ jobs:
       FRONTEND_URL: https://localhost:4443
       API_URL: https://localhost:3443
       # The API suite's WebSockets go to the backend directly: Node's WebSocket can't skip the
-      # throwaway certificate's check the way the browsers do (src/config.ts).
+      # throwaway certificate's check the way the browsers do (src/config/env.ts).
       WS_URL: ws://localhost:3000
-      # Spectators per public game (backend #201): low, so tests/api/spectators.api.spec.ts reaches
+      # Spectators per public game (backend #201): low, so tests/api/spectating/spectators.spec.ts reaches
       # the limit with three accounts. Read by the backend and the tests; older backends ignore it.
       MAX_SPECTATORS_PER_GAME: 2
       # Every email verification code is this one (Quick-Chess/QuickChess_Backend#18): no email is sent
-      # here. Read by the backend and the tests (src/config.ts); older backends ignore it.
+      # here. Read by the backend and the tests (src/config/env.ts); older backends ignore it.
       TEST_VERIFICATION_CODE: 123456
       NEXT_TELEMETRY_DISABLED: 1
     steps:
@@ -141,9 +141,9 @@ jobs:
           # BETTER_AUTH_*: required once the backend uses better-auth (Quick-Chess/QuickChess_Backend#130,
           # issue #12). BETTER_AUTH_URL is the backend as the browser sees it (through the HTTPS proxy).
           # Older backends ignore settings they don't know.
-          # Bot games with the fake engine (API suite, tests/api/bots.api.spec.ts, and tests/bot-games.spec.ts): as Black it
+          # Bot games with the fake engine (API suite, tests/api/bots/bots.spec.ts, and tests/ui/bots/bot-games.spec.ts): as Black it
           # answers 1. f3 with e5 and 2. g4 with Qh4#. A backend without bot games ignores these.
-          # MAX_BOT_GAMES: the browser tests (tests/bot-games.spec.ts, #14) play several bot games at once,
+          # MAX_BOT_GAMES: the browser tests (tests/ui/bots/bot-games.spec.ts, #14) play several bot games at once,
           # each on its own account; the default (3) would turn some away as "the computer is busy".
           export BOT_GAMES_ENABLED=true BOT_ENGINE=fake BOT_FAKE_LINE=e7e5,d8h4 MAX_BOT_GAMES=50
           # ADMIN_*: the default admin the backend creates at startup if missing, required since
@@ -158,7 +158,7 @@ jobs:
           # in front of the backend add to X-Forwarded-For. 0: scripts/tls-proxy.mjs passes headers on
           # unchanged, so the backend ignores the header and uses the connected address.
           # PLAY_SEARCH_TIMEOUT_MS: a Play search lasts 15 s instead of 5 minutes (Quick-Chess/QuickChess_Backend#242,
-          # issue #83), so tests/play.spec.ts can see one end with "No opponent found". Older backends ignore it.
+          # issue #83), so tests/ui/matchmaking/play.spec.ts can see one end with "No opponent found". Older backends ignore it.
           export PLAY_SEARCH_TIMEOUT_MS=15000
           export TRUST_PROXY_HOPS=0
           # Sign-in and sign-up limits per IP address (Quick-Chess/QuickChess_Backend#5, issue #49):

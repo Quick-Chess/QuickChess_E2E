@@ -364,3 +364,20 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   `SignupPage.verifyEmail` does it on the page.
 - **Both work with apps from before #18**, where signing up logs in at once: this is merged first, and
   the nightly run must pass meanwhile. The two checks for that can go once both apps have it.
+
+## Step 24 — The layout: tests by suite and feature, src by role (GitHub issue #103)
+
+- **`tests/ui/<area>/` and `tests/api/<area>/`**, one folder per feature. A test is found by what it
+  covers, and one suite or area runs alone (`npm run test:api`, `npx playwright test tests/ui/game`).
+  _Not taken:_ one flat folder per suite (36 files, growing); tags only (the files would stay mixed).
+- **`src/` by role:** `config/`, `data/`, `api/`, `fixtures/`, `ui/`. Imported as `#src/…`
+  (package.json `imports`, which Node, TypeScript and Playwright all read), so moving a test never
+  breaks its imports. _Not taken:_ tsconfig `paths` (TypeScript only, not Node).
+- **A `matchmaking` project with one worker** for every test that presses Play, UI and API. Play
+  pairs any two searchers on the server, so those tests must never overlap. Before, one file held
+  them all (`mode: 'default'`); now they are split by suite, so the limit moved to the project.
+- **Mixed files split by suite:** `play.spec.ts` and `spectate.spec.ts` into their browser and
+  API parts (the Play helpers into `src/api/matchmaking.ts`); Cancel on a private waiting game into
+  `tests/ui/lobby/`; the readiness check from `pages.spec.ts` into the API suite.
+- **Nothing a test checks changed:** the same 184 tests with the same titles (compared with
+  `playwright test --list`). Phases 2 and 3 (#104, #105) split combined tests and reuse accounts.

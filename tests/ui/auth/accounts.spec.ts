@@ -16,15 +16,22 @@ test.describe('Without a session', () => {
     await white.header.expectLoggedInAs(account.username);
   });
 
-  test('sign-up refuses passwords that do not match, and a username that is taken', async ({
-    white,
-  }) => {
+  test('sign-up refuses passwords that do not match', async ({ white }) => {
     const account = throwawayAccount();
     await white.signup.goto();
+
     await white.signup.submit(account, `${account.password}-other`);
+
     await white.signup.expectError('The passwords do not match');
+    await expect(white.page).toHaveURL(/\/signup$/);
+  });
+
+  test('sign-up refuses a username that is taken', async ({ white }) => {
+    const account = throwawayAccount();
+    await white.signup.goto();
 
     await white.signup.submit({ ...account, username: white.account.username });
+
     await white.signup.expectError(/already taken/i);
     await expect(white.page).toHaveURL(/\/signup$/);
   });

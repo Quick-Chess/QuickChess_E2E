@@ -1,4 +1,4 @@
-/** Logging in and out, and pages that need a login. */
+/** Logging in and out. (A page that needs a login: tests/ui/site/pages.spec.ts.) */
 import { expect, test } from '#src/fixtures/ui.ts';
 
 test.describe('Login', () => {
@@ -16,11 +16,6 @@ test.describe('Login', () => {
     await white.login.submit(white.account.username, `${white.account.password}-wrong`);
     await white.login.expectError(/wrong|incorrect|invalid/i);
     await expect(white.page).toHaveURL(/\/$/);
-  });
-
-  test('a page that needs a login sends you to the login form', async ({ white }) => {
-    await white.page.goto('/past-games');
-    await expect(white.page.getByRole('heading', { name: 'Log in' })).toBeVisible();
   });
 });
 

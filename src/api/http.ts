@@ -21,15 +21,19 @@ export interface ApiPlayer {
   cookie(): Promise<string>;
 }
 
-/** An HTTP client like the website's: its Origin, no session yet. */
-export function newHttpClient(origin: string = config.frontendUrl): Promise<APIRequestContext> {
+/** A saved session (cookies), as `storageState()` returns it. */
+export type SavedSession = Awaited<ReturnType<APIRequestContext['storageState']>>;
+
+/** A new HTTP client as the website calls the API (its Origin); signed in if given a session. */
+export function newHttpClient(session?: SavedSession): Promise<APIRequestContext> {
   return request
     .newContext({
       baseURL: config.apiUrl,
-      extraHTTPHeaders: { Origin: origin },
+      extraHTTPHeaders: { Origin: config.frontendUrl },
       ignoreHTTPSErrors: true,
       // Not actionTimeout's 10 s: a sign-up on the busy shared test database can take longer.
       timeout: 30_000,
+      storageState: session,
     })
     .then(timed);
 }

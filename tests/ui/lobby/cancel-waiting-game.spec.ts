@@ -2,7 +2,9 @@
  * Cancel on a private game waiting for its friend (Quick-Chess/QuickChess_Frontend#202): the game
  * and its link end; once the friend joins, there is nothing to cancel.
  */
-import { expect, test } from '#src/fixtures/ui.ts';
+import { expect, reuseAccounts, test } from '#src/fixtures/ui.ts';
+
+reuseAccounts();
 
 test.describe('Cancel on a private game waiting for its friend', () => {
   test('"Cancel game" → the lobby says "Game cancelled."; the link stops working', async ({

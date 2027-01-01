@@ -6,48 +6,71 @@
  * told it signed in elsewhere.
  */
 import { OPENING } from '#src/data/chess.ts';
-import { expect, startGame, test } from '#src/fixtures/ui.ts';
+import { expect, startGame, test, type Player } from '#src/fixtures/ui.ts';
 
 // Each player logs in itself (throwaway accounts): logging in on a second device would sign out
 // the run's saved sessions, which the other tests use.
 test.use({ signedIn: false });
 
-test('logging in on a second device mid-game: the first plays on until the phone opens the game', async ({
-  white,
-  black,
-  secondDevice,
-}) => {
+/** Both log in and start a game; White plays e4. Then White logs in on a phone. */
+async function gameThenPhoneLogin(
+  white: Player,
+  black: Player,
+  secondDevice: (p: Player) => Promise<Player>,
+) {
   await white.login.logIn(white.account);
   await black.login.logIn(black.account);
   const gameId = await startGame(white, black);
   await white.game.play(OPENING[0]);
   await black.game.expectYourMove();
-
   const phone = await secondDevice(white);
   await phone.login.logIn(phone.account);
+  return { gameId, phone };
+}
 
-  // The first device still plays: Black moves, the first device answers.
+test('after logging in on a phone mid-game, the first device plays on', async ({
+  white,
+  black,
+  secondDevice,
+}) => {
+  await gameThenPhoneLogin(white, black, secondDevice);
+
   await black.game.play(OPENING[1]);
+
   await white.game.expectYourMove();
   await white.game.play(['b1', 'c3']);
   await black.game.expectYourMove();
-  await black.game.play(['b8', 'c6']);
+});
 
-  // The phone opens the game and takes it over; the first device says so.
+test('the phone opening the game takes it over; the first device says so', async ({
+  white,
+  black,
+  secondDevice,
+}) => {
+  const { gameId, phone } = await gameThenPhoneLogin(white, black, secondDevice);
+  await black.game.play(OPENING[1]);
+
   await phone.game.goto(gameId);
-  await phone.game.expectPieceOn('c3', 'wN');
-  await expect(white.page.getByText(/This game is open on another device or tab/)).toBeVisible();
 
-  // Taking it back on the first device: its session is gone, so it is told why.
-  await white.page.getByRole('button', { name: 'Play here' }).click();
-  await white.login.expectSignedInElsewhere();
-
-  // The game goes on on the phone.
+  await phone.game.expectPieceOn('e5', 'bP');
   await phone.game.expectYourMove();
+  await expect(white.page.getByText(/This game is open on another device or tab/)).toBeVisible();
   await phone.game.play(['g1', 'f3']);
   await black.game.expectYourMove();
+});
 
-  // The first device stays signed out: its lobby asks for a login.
+test('"Play here" on the first device: told it signed in elsewhere, and it stays signed out', async ({
+  white,
+  black,
+  secondDevice,
+}) => {
+  const { gameId, phone } = await gameThenPhoneLogin(white, black, secondDevice);
+  await phone.game.goto(gameId);
+  await expect(white.page.getByText(/This game is open on another device or tab/)).toBeVisible();
+
+  await white.page.getByRole('button', { name: 'Play here' }).click();
+
+  await white.login.expectSignedInElsewhere();
   await white.page.goto('/lobby');
   await expect(white.page.getByRole('heading', { name: 'Log in' })).toBeVisible();
 });

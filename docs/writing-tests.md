@@ -70,8 +70,13 @@ log in through the form.
 - **Never sleep.** No `waitForTimeout` (lint error). Wait for a state: `expect(…).toBeVisible()`,
   `expect.poll`, `expect(async () => …).toPass()` for things saved in the background
   (Past games).
-- **Each test plays on accounts of its own** (`white`, `black`, `phones`, `extraPlayer()`: signed
-  up when the test starts, docs/test-accounts.md), and finds its game by its id. One game per
+- **One behaviour per test**, in arrange / act / assert blocks; steps shared by several tests go in
+  a helper at the top of the file (`resignedGame`, `finishedPublicGame`).
+- **A file shares its accounts:** start it with `reuseAccounts();`. Its tests run one after another
+  and share White, Black and the extra players; after each test their games are ended
+  (docs/test-accounts.md). Find games by id; never expect a count or an empty list on a shared
+  account (use `extraPlayer({ fresh: true })` for that). Pages anyone can open use `guest` (no
+  account). One game per
   player (backend #175): within a test, a player can't start a second game while the first is
   waiting or being played; finish or cancel it first, or use another player. Tests that sign in
   or out use `signedIn: false` (the players start logged out). A test of the one-device rule uses
@@ -79,8 +84,7 @@ log in through the form.
 - **Assert inside page objects** with `expect…` methods, so tests read like the steps a player
   takes, and failures point at the screen that broke.
 - **Accounts beyond White and Black:** use `extraPlayer()` or `throwawayAccount()` (`e2etmp_…`,
-  removed by the nightly cleanup). Never add fixed accounts: every test makes its own
-  (docs/test-accounts.md).
+  removed by the nightly cleanup). Never add fixed accounts (docs/test-accounts.md).
 - **New screen?** Add it to `ui/accessibility/accessibility.spec.ts` and, if players use it on phones, to
   `ui/devices/mobile.spec.ts`.
 - **New P0 flow?** Add it here, and the frontend or backend change that needs it gets tested on

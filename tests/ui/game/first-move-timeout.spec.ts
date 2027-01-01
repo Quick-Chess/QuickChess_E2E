@@ -1,4 +1,6 @@
-import { expect, startGame, test } from '#src/fixtures/ui.ts';
+import { expect, startGame, reuseAccounts, test } from '#src/fixtures/ui.ts';
+
+reuseAccounts();
 
 /**
  * The 60-second rule: White must make the first move within a minute of the game starting, or

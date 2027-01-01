@@ -8,9 +8,20 @@
  */
 import { createGame, GameSocket } from '#src/api/client.ts';
 import { apiPlayer, disposeApiPlayers } from '#src/fixtures/api-players.ts';
-import { expect, test } from '#src/fixtures/ui.ts';
+import { expect, reuseAccounts, test, type Player } from '#src/fixtures/ui.ts';
+
+reuseAccounts();
 
 test.afterEach(disposeApiPlayers);
+
+/** White's public game, with Black seated. */
+async function publicGameInPlay(white: Player, black: Player): Promise<string> {
+  await white.lobby.goto();
+  const gameId = await white.lobby.createGame('white', { spectators: true });
+  await black.game.goto(gameId);
+  await white.game.expectYourMove();
+  return gameId;
+}
 
 /** A game between two new API players, being played (public unless asked). */
 async function playedGame(visibility: 'public' | 'private' = 'public') {
@@ -21,26 +32,34 @@ async function playedGame(visibility: 'public' | 'private' = 'public') {
 }
 
 test.describe('Spectate in the browser', () => {
-  test('a public game being played is listed; Spectate watches it at once and moves arrive', async ({
+  test('the lobby’s Spectate lists a public game being played, with both names', async ({
     white,
     black,
     extraPlayer,
   }) => {
-    await white.lobby.goto();
-    const gameId = await white.lobby.createGame('white', { spectators: true });
-    await black.game.goto(gameId);
-    await white.game.expectYourMove();
+    const gameId = await publicGameInPlay(white, black);
     const viewer = await extraPlayer();
-
     await viewer.lobby.goto();
+
     await viewer.page.getByRole('link', { name: 'Spectate', exact: true }).click();
+
     const tile = viewer.page.getByRole('article', { name: `Game ${gameId}` });
     await expect(tile).toBeVisible();
     await expect(tile).toContainText(white.name);
     await expect(tile).toContainText(black.name);
-    await tile.getByRole('link', { name: `Spectate game ${gameId}` }).click();
+  });
 
-    // No "Watch this game?" question: the list's button was the choice.
+  test('a tile’s Spectate watches at once, with no question, and the moves arrive', async ({
+    white,
+    black,
+    extraPlayer,
+  }) => {
+    const gameId = await publicGameInPlay(white, black);
+    const viewer = await extraPlayer();
+    await viewer.page.goto('/spectate');
+
+    await viewer.page.getByRole('link', { name: `Spectate game ${gameId}` }).click();
+
     await expect(viewer.page.getByText('You’re watching this game.')).toBeVisible();
     await expect(white.page.getByText('1 watching')).toBeVisible();
     await white.game.play(['e2', 'e4']);
@@ -60,7 +79,7 @@ test.describe('Spectate in the browser', () => {
     await expect(viewer.page.getByRole('article', { name: `Game ${gameId}` })).toHaveCount(0);
   });
 
-  test('a waiting public game shows only with Hide waiting games off; its spectator can’t join', async ({
+  test('a waiting public game is hidden by default, and shows with Hide waiting games off', async ({
     white,
     extraPlayer,
   }) => {
@@ -78,11 +97,17 @@ test.describe('Spectate in the browser', () => {
 
     await expect(tile).toBeVisible();
     await expect(tile).toContainText('Waiting for an opponent');
-    await tile.getByRole('link', { name: `Spectate game ${gameId}` }).click();
-    await expect(viewer.page.getByText('You’re watching this game.')).toBeVisible();
-    await expect(viewer.page.getByRole('button', { name: 'Join as player' })).toHaveCount(0);
-    // Remembered on this device.
+  });
+
+  test('Hide waiting games off is remembered on this device', async ({ extraPlayer }) => {
+    const viewer = await extraPlayer();
     await viewer.page.goto('/spectate');
+    const toggle = viewer.page.getByRole('switch', { name: 'Hide waiting games' });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+
+    await viewer.page.goto('/spectate');
+
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
   });
 

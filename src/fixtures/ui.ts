@@ -16,11 +16,13 @@
  * BLACK_BROWSER=chromium|webkit runs Black in another browser instead (still its own browser,
  * not just another context): for machines where Firefox can't start. CI always uses Firefox.
  *
- * White and Black are accounts of this test alone, signed up when the test starts and logged in
- * (src/data/accounts.ts): one device per account (backend PR #163) and one game per player (backend
- * #175) mean two tests can never share an account. The phones use the same two (Android is
- * White's, the iPhone Black's). A test that exercises the login form itself uses
- * `test.use({ signedIn: false })`: then the players start logged out.
+ * White and Black are signed up when first used and logged in (src/data/accounts.ts). By default
+ * they are this test's alone. A file that calls `reuseAccounts()` shares them between its tests,
+ * which then run one after another: one device per account (backend PR #163) and one game per
+ * player (backend #175) rule out two tests playing on one account at once. After each test every
+ * game its White or Black still has is cancelled or resigned. The phones use the same two (Android
+ * is White's, the iPhone Black's). A test that exercises the login form itself uses
+ * `test.use({ signedIn: false })`: then the players start logged out, on accounts of their own.
  *
  * Traces: Playwright traces every context made during a test, these included ("trace" in
  * playwright.config.ts: kept when a test fails). Videos are recorded per player and attached when
@@ -40,6 +42,8 @@ import {
 } from '@playwright/test';
 import { playerAccount, throwawayAccount, type Account, type Side } from '#src/data/accounts.ts';
 import { apiContext, signUpAccount } from '#src/api/setup.ts';
+import { cookieHeader, newHttpClient, type SavedSession } from '#src/api/http.ts';
+import { endGameOf } from '#src/api/pool.ts';
 import type { Move } from '#src/data/chess.ts';
 import { config } from '#src/config/env.ts';
 import { AnalysisPage } from '#src/ui/pages/AnalysisPage.ts';
@@ -86,12 +90,52 @@ export class Player {
 interface Options {
   /** Start logged in (default), or logged out, for tests that sign in themselves. */
   signedIn: boolean;
+  /** White and Black shared by the file's tests (set by reuseAccounts()). */
+  shareAccounts: boolean;
 }
 
-/** An account signed up for one test, and its saved session when the test starts logged in. */
+/** A signed-up account, and its saved session when the test starts logged in. */
 interface TestAccount {
   account: Account;
-  storageState?: string;
+  storageState?: SavedSession;
+}
+
+/**
+ * The shared White and Black, per spec file (reuseAccounts()). Kept in this worker's memory: a
+ * failed test restarts the worker, so the file goes on with new accounts.
+ */
+const sharedAccounts = new Map<string, Map<Side, Promise<TestAccount>>>();
+/** The extra players' accounts, per spec file, in the order tests ask for them. */
+const sharedExtras = new Map<string, Promise<TestAccount>[]>();
+
+/** A new throwaway account, signed up and logged in (its session kept in memory). */
+async function signUpExtra(): Promise<TestAccount> {
+  const account = throwawayAccount();
+  const api = await apiContext();
+  await signUpAccount(api, account);
+  const storageState = await api.storageState();
+  await api.dispose();
+  return { account, storageState };
+}
+
+/**
+ * For a spec file: its tests share White and Black (signed up by the first test that uses them)
+ * and run one after another. After each test, every game they still have is ended. Counts (the
+ * record, Past games) keep the earlier tests' games: find games by id.
+ */
+export function reuseAccounts(): void {
+  test.describe.configure({ mode: 'default' });
+  test.use({ shareAccounts: true });
+}
+
+/** Ends any game a shared account still has (cancelled, or resigned), so the next test can play. */
+async function freeAccount({ account, storageState }: TestAccount): Promise<void> {
+  const http = await newHttpClient(storageState);
+  try {
+    await endGameOf({ account, http, cookie: () => cookieHeader(http) });
+  } finally {
+    await http.dispose();
+  }
 }
 
 interface Fixtures {
@@ -100,10 +144,16 @@ interface Fixtures {
   white: Player;
   black: Player;
   phones: { android: Player; iphone: Player };
-  /** A third player, on a new throwaway account, logged in, in its own Chromium context. */
-  extraPlayer: () => Promise<Player>;
+  /**
+   * A third (fourth, …) player, logged in, in its own Chromium context. In a file that shares its
+   * accounts, the file's n-th extra account; `{ fresh: true }`: always a new one (a record that
+   * must start empty).
+   */
+  extraPlayer: (options?: { fresh?: boolean }) => Promise<Player>;
   /** `player`'s account on another device (a phone), logged out. */
   secondDevice: (player: Player) => Promise<Player>;
+  /** A visitor with no account, in Chromium: for the pages anyone can open. Signs nobody up. */
+  guest: Page;
 }
 
 interface WorkerFixtures {
@@ -131,7 +181,10 @@ async function openPlayer(
   account: Account,
   label: string,
   testInfo: TestInfo,
-  { storageState, device = DESKTOP }: { storageState?: string; device?: BrowserContextOptions },
+  {
+    storageState,
+    device = DESKTOP,
+  }: { storageState?: SavedSession; device?: BrowserContextOptions },
 ): Promise<Opened> {
   const context = await browser.newContext({
     ...device,
@@ -169,32 +222,39 @@ export { throwawayAccount } from '#src/data/accounts.ts';
  * for the player's browser. Logged out (a test that signs in itself): a throwaway account, and
  * the session is dropped.
  */
-async function signUpFor(side: Side, signedIn: boolean, testInfo: TestInfo): Promise<TestAccount> {
+async function signUpFor(side: Side, signedIn: boolean): Promise<TestAccount> {
   const account = signedIn ? playerAccount(side) : throwawayAccount(side);
   const api = await apiContext();
   await signUpAccount(api, account);
-  let storageState: string | undefined;
-  if (signedIn) {
-    storageState = testInfo.outputPath(`session-${side}.json`);
-    await api.storageState({ path: storageState });
-  }
+  const storageState = signedIn ? await api.storageState() : undefined;
   await api.dispose();
   return { account, storageState };
 }
 
 export const test = base.extend<Fixtures & Options, WorkerFixtures>({
   signedIn: [true, { option: true }],
+  shareAccounts: [false, { option: true }],
 
-  sideAccount: async ({ signedIn }, use, testInfo) => {
-    const made = new Map<Side, Promise<TestAccount>>();
+  // Torn down after the players' browsers (they use it), so a shared account's games are ended
+  // once its pages are closed.
+  sideAccount: async ({ signedIn, shareAccounts }, use, testInfo) => {
+    const shared = signedIn && shareAccounts;
+    let made = new Map<Side, Promise<TestAccount>>();
+    if (shared) {
+      made = sharedAccounts.get(testInfo.file) ?? made;
+      sharedAccounts.set(testInfo.file, made);
+    }
+    const used = new Set<Promise<TestAccount>>();
     await use((side) => {
       let account = made.get(side);
       if (!account) {
-        account = signUpFor(side, signedIn, testInfo);
+        account = signUpFor(side, signedIn);
         made.set(side, account);
       }
+      used.add(account);
       return account;
     });
+    if (shared) for (const account of used) await freeAccount(await account);
   },
 
   firefoxBrowser: [
@@ -253,22 +313,39 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     await closePlayer(iphone, testInfo);
   },
 
-  extraPlayer: async ({ browser }, use, testInfo) => {
+  extraPlayer: async ({ browser, shareAccounts }, use, testInfo) => {
     const opened: Opened[] = [];
-    await use(async () => {
-      const account = throwawayAccount();
-      const api = await apiContext();
-      await signUpAccount(api, account);
-      const state = testInfo.outputPath(`session-${account.username}.json`);
-      await api.storageState({ path: state });
-      await api.dispose();
+    const shared: Promise<TestAccount>[] = shareAccounts
+      ? (sharedExtras.get(testInfo.file) ?? [])
+      : [];
+    sharedExtras.set(testInfo.file, shared);
+    const used: Promise<TestAccount>[] = [];
+    let taken = 0;
+    await use(async ({ fresh = false } = {}) => {
+      let made: Promise<TestAccount>;
+      if (fresh || !shareAccounts) {
+        made = signUpExtra();
+      } else {
+        made = shared[taken] ?? signUpExtra();
+        shared[taken] = made;
+        taken += 1;
+        used.push(made);
+      }
+      const { account, storageState } = await made;
       const player = await openPlayer(browser, account, `extra-${opened.length + 1}`, testInfo, {
-        storageState: state,
+        storageState,
       });
       opened.push(player);
       return player.player;
     });
     for (const player of opened) await closePlayer(player, testInfo);
+    for (const account of used) await freeAccount(await account);
+  },
+
+  guest: async ({ browser }, use, testInfo) => {
+    const visitor = await openPlayer(browser, throwawayAccount(), 'guest', testInfo, {});
+    await use(visitor.player.page);
+    await closePlayer(visitor, testInfo);
   },
 
   secondDevice: async ({ browser }, use, testInfo) => {

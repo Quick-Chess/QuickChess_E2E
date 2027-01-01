@@ -1,9 +1,25 @@
 import { OPENING } from '#src/data/chess.ts';
-import { expect, startGame, test } from '#src/fixtures/ui.ts';
+import { expect, reuseAccounts, startGame, test } from '#src/fixtures/ui.ts';
 
 /** Leaving a game's page: cancelling a game nobody joined, and stepping away from one in play. */
 
-test('leaving a game nobody joined: "Stay and wait" keeps it, "Cancel game and leave" ends it and its link', async ({
+reuseAccounts();
+
+test('leaving a game nobody joined asks first; "Stay and wait" keeps it', async ({ white }) => {
+  await white.lobby.goto();
+  await white.lobby.createGame('white');
+  await white.game.expectWaitingForOpponent();
+
+  await white.header.open('Lobby');
+  const dialog = white.game.leaveDialog('waiting');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Stay and wait' }).click();
+
+  await expect(dialog).toBeHidden();
+  await white.game.expectWaitingForOpponent();
+});
+
+test('"Cancel game and leave" ends the game: gone from the lobby, and its link no longer works', async ({
   white,
   black,
 }) => {
@@ -12,17 +28,11 @@ test('leaving a game nobody joined: "Stay and wait" keeps it, "Cancel game and l
   await white.game.expectWaitingForOpponent();
 
   await white.header.open('Lobby');
-  const dialog = white.game.leaveDialog('waiting');
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Stay and wait' }).click();
-  await expect(dialog).toBeHidden();
-  await white.game.expectWaitingForOpponent();
+  await white.game
+    .leaveDialog('waiting')
+    .getByRole('button', { name: 'Cancel game and leave' })
+    .click();
 
-  await white.header.open('Lobby');
-  await dialog.getByRole('button', { name: 'Cancel game and leave' }).click();
-  await expect(dialog).toBeHidden();
-
-  // The game is gone: not in the lobby's list, and its link no longer works.
   await white.lobby.goto();
   await expect(white.lobby.currentGame(gameId)).toHaveCount(0);
   await black.page.goto(`/game/${gameId}`);
@@ -34,16 +44,35 @@ test('"Cancel game and leave" goes on to where you were going (the lobby)', asyn
   await white.lobby.goto();
   await white.lobby.createGame('white');
   await white.game.expectWaitingForOpponent();
+
   await white.header.open('Lobby');
   await white.game
     .leaveDialog('waiting')
     .getByRole('button', { name: 'Cancel game and leave' })
     .click();
+
   await white.lobby.expectOpen();
 });
 
+test('leaving a game in play asks first, with the minute to come back; Stay keeps playing', async ({
+  white,
+  black,
+}) => {
+  await startGame(white, black);
+  await white.game.play(OPENING[0]);
+
+  await white.header.open('Lobby');
+  const dialog = white.game.leaveDialog('active');
+  await expect(dialog).toContainText("If you're not back within 1 minute, you lose.");
+  await dialog.getByRole('button', { name: 'Stay' }).click();
+
+  await expect(dialog).toBeHidden();
+  await black.game.play(OPENING[1]);
+  await white.game.expectYourMove();
+});
+
 // Coming back goes through the lobby's "Your current game" (one game per player, backend #175).
-test('leaving a game in play asks first; you can stay, or leave and come back', async ({
+test('Leave: the opponent sees you away; back from "Your current game", the game goes on', async ({
   white,
   black,
 }) => {
@@ -51,23 +80,15 @@ test('leaving a game in play asks first; you can stay, or leave and come back', 
   await white.game.play(OPENING[0]);
 
   await white.header.open('Lobby');
-  const dialog = white.game.leaveDialog('active');
-  await expect(dialog).toContainText("If you're not back within 1 minute, you lose.");
-  await dialog.getByRole('button', { name: 'Stay' }).click();
-  await expect(dialog).toBeHidden();
-  await black.game.play(OPENING[1]);
-  await white.game.expectYourMove();
-
-  await white.header.open('Lobby');
-  await dialog.getByRole('button', { name: 'Leave' }).click();
+  await white.game.leaveDialog('active').getByRole('button', { name: 'Leave' }).click();
   await white.lobby.expectOpen();
   await black.game.expectOpponentAway('White');
 
-  // Back from the lobby's "Your current game", within the minute.
   await white.lobby.currentGame(gameId).click();
+
   await black.game.expectOpponentBack('White');
-  await white.game.play(['g1', 'f3']);
-  await black.game.expectYourMove();
+  await black.game.play(OPENING[1]);
+  await white.game.expectYourMove();
 });
 
 test('the game link is copied to the clipboard and opens the game for a friend', async ({

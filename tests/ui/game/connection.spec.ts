@@ -1,6 +1,8 @@
 /** Leaving and coming back: a reload restores the game; the opponent sees you away and back. */
 import { OPENING } from '#src/data/chess.ts';
-import { startGame, test } from '#src/fixtures/ui.ts';
+import { startGame, reuseAccounts, test } from '#src/fixtures/ui.ts';
+
+reuseAccounts();
 
 test('reloading in the middle of a game restores the board and the turn', async ({
   white,

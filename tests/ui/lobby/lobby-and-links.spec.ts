@@ -1,34 +1,49 @@
 /** The lobby's game list, joining by id or link, and who may join. */
-import { expect, startGame, test } from '#src/fixtures/ui.ts';
+import { expect, reuseAccounts, startGame, test } from '#src/fixtures/ui.ts';
+
+reuseAccounts();
 
 // One game at most (backend #175): "Your current game", one card (frontend #183).
-test('your current game is in the lobby: waiting, then in progress; it opens the game', async ({
+test('a waiting game is your current game in the lobby: "Waiting for an opponent"', async ({
   white,
-  black,
 }) => {
   await white.lobby.goto();
   const gameId = await white.lobby.createGame('white');
 
   await white.lobby.goto();
+
   await expect(white.page.getByRole('heading', { name: 'Your current game' })).toBeVisible();
   await expect(white.lobby.currentGame(gameId)).toContainText('Waiting for an opponent');
+});
 
-  await black.game.goto(gameId);
+test('a game in play is your current game: "In progress" against the opponent; it opens the game', async ({
+  white,
+  black,
+}) => {
+  const gameId = await startGame(white, black);
+
   await white.lobby.goto();
+
   await expect(white.lobby.currentGame(gameId)).toContainText(`vs ${black.name}`);
   await expect(white.lobby.currentGame(gameId)).toContainText('In progress');
-
   await white.lobby.currentGame(gameId).click();
   await white.game.expectYourMove();
 });
 
-test('joining with a malformed or an unknown game id shows what is wrong', async ({ white }) => {
+test('joining with a malformed game id says what a game id looks like', async ({ white }) => {
   await white.lobby.goto();
-  await white.lobby.tryJoin('abc');
-  await white.lobby.expectJoinError('Enter an 8-character game ID, or paste the game link.');
 
-  // Well-formed, but no such game: the game page says so (the lobby only opens it, backend #222).
+  await white.lobby.tryJoin('abc');
+
+  await white.lobby.expectJoinError('Enter an 8-character game ID, or paste the game link.');
+});
+
+// Well-formed, but no such game: the game page says so (the lobby only opens it, backend #222).
+test('joining with an unknown game id: "Game not found."', async ({ white }) => {
+  await white.lobby.goto();
+
   await white.lobby.tryJoin('Zxcvbnmz');
+
   await white.game.expectError('Game not found. Try refreshing the page.');
 });
 
@@ -39,7 +54,9 @@ test('a pasted invite link works in the join box: the game page asks first, then
   await white.lobby.goto();
   const gameId = await white.lobby.createGame('white');
   await black.lobby.goto();
+
   await black.lobby.tryJoin(white.page.url());
+
   // Nobody is seated by opening a link (backend #222); a link offers the seat only, even with
   // Spectators On (frontend #204: waiting games are watched from Spectate).
   await expect(black.page.getByRole('heading', { name: 'Join this game?' })).toBeVisible();

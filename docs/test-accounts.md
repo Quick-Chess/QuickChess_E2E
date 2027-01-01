@@ -2,25 +2,27 @@
 
 [← README](../README.md)
 
-Browser tests play with **accounts of their own**, signed up when each test starts; the API
-suite's tests **share a few accounts per file** (GitHub issues #22, #61, #104). All on the shared
-test database:
+The tests of a spec file **share its accounts**: signed up by the first test that needs them,
+used by the file's tests one after another (GitHub issues #22, #61, #104, #105). Tests that sign in,
+sign out or delete an account have new ones. All on the shared test database:
 
-| Account           | Plays                                             | Made by                                                                      |
-| ----------------- | ------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `e2etmp_w_…`      | White (Chromium, or the Android phone)            | the `white` / `phones` fixture, when the test starts (`src/fixtures/ui.ts`)  |
-| `e2etmp_b_…`      | Black (Firefox, or the iPhone)                    | the `black` / `phones` fixture, when the test starts                         |
-| `e2etmp_…` (more) | anyone else, and players that start logged out    | the test that needs them (`extraPlayer()`, `signedIn: false`, sign-up tests) |
-| `e2etmp_…`        | the API suite's players, shared by one file       | `reusePlayers()` (`src/fixtures/api.ts`): signed up on first use             |
-| `e2etmp_…`        | API players whose session ends or who are deleted | `newPlayer()`: new for that test only                                        |
+| Account           | Plays                                             | Made by                                                                                          |
+| ----------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `e2etmp_w_…`      | White (Chromium, or the Android phone)            | the `white` / `phones` fixture (`src/fixtures/ui.ts`); shared by the file with `reuseAccounts()` |
+| `e2etmp_b_…`      | Black (Firefox, or the iPhone)                    | the `black` / `phones` fixture; shared likewise                                                  |
+| `e2etmp_…` (more) | anyone else                                       | `extraPlayer()`: the file's n-th extra account; `extraPlayer({ fresh: true })`: a new one        |
+| `e2etmp_…`        | players that start logged out                     | `signedIn: false`, sign-up tests: new for that test                                              |
+| none              | a visitor (public pages, the login redirect)      | `guest`: a browser with no account                                                               |
+| `e2etmp_…`        | the API suite's players, shared by one file       | `reusePlayers()` (`src/fixtures/api.ts`): signed up on first use                                 |
+| `e2etmp_…`        | API players whose session ends or who are deleted | `newPlayer()`: new for that test only                                                            |
 
 - **Why not shared more widely:**
   - one device per account (backend PR #163): a sign-in ends the account's other sessions, so a
     test or run signing in to a shared account would sign the others out mid-game;
   - one game per player (backend #175): two tests playing on one account at once would be refused
     ("you already have a game").
-- **The API suite's accounts, shared within a file** (`reusePlayers()`, `src/api/pool.ts`): the
-  file's tests run one after another on one worker, so they never play at once. After each test
+- **Shared within a file** (the browser suite's `reuseAccounts()`, the API suite's `reusePlayers()`,
+  `src/api/pool.ts`): the file's tests run one after another on one worker, so they never play at once. After each test
   every connection is closed and any game the players still have is cancelled or resigned, so the
   next test starts with the players free. A failed test restarts the worker, with new accounts.
   Counts (the record, past games) keep the earlier tests' games: tests compare before and after,

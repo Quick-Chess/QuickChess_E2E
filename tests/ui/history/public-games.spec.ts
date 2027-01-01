@@ -1,13 +1,22 @@
 /**
  * Public games, part 2 (backend #202, frontend #182, E2E #58): after the game, its visibility; a
  * public game's replay for anyone signed in (no analysis); a player sent to their own Past games;
- * profiles reached by clicking a username, with Load more; a private game never listed. Each test
- * uses its own accounts (one game per player, backend #175).
+ * profiles reached by clicking a username, with Load more; a private game never listed. White
+ * and Black are shared by the file's tests (reuseAccounts()).
  */
 import { finishGame, signUpPlayer, type ApiPlayer } from '#src/api/client.ts';
 import { FOOLS_MATE } from '#src/data/chess.ts';
-import { expect, playMoves, startGame, test, type Player } from '#src/fixtures/ui.ts';
+import {
+  expect,
+  playMoves,
+  reuseAccounts,
+  startGame,
+  test,
+  type Player,
+} from '#src/fixtures/ui.ts';
 import type { Page } from '@playwright/test';
+
+reuseAccounts();
 
 /** White creates a public game from the lobby; Black opens the link and joins. */
 async function startPublicGame(white: Player, black: Player): Promise<string> {
@@ -33,30 +42,66 @@ async function openReplay(page: Page, gameId: string, heading: string | RegExp):
   }).toPass({ timeout: 30_000 });
 }
 
-test('a public game: the result says so, with Copy replay link; anyone signed in steps through it, without analysis', async ({
-  white,
-  black,
-  extraPlayer,
-}) => {
+/** A public game Black wins by Fool's mate. Returns its id. */
+async function finishedPublicGame(white: Player, black: Player): Promise<string> {
   const gameId = await startPublicGame(white, black);
+  await playMoves(white, black, FOOLS_MATE.moves);
+  await white.game.expectResult('You lost', 'Checkmate');
+  return gameId;
+}
+
+test('a public game’s result says so, with Copy replay link', async ({ white, black }) => {
+  await startPublicGame(white, black);
+
   await playMoves(white, black, FOOLS_MATE.moves);
 
   await white.game.expectResult('You lost', 'Checkmate');
   await expect(white.game.gameOver).toContainText('Spectators On · on both players’ profiles');
   await expect(white.game.gameOver.getByRole('button', { name: 'Copy replay link' })).toBeVisible();
+});
 
+test('anyone signed in opens a public game’s replay at the end: the names and the result', async ({
+  white,
+  black,
+  extraPlayer,
+}) => {
+  const gameId = await finishedPublicGame(white, black);
   const viewer = await extraPlayer();
+
   await openReplay(viewer.page, gameId, `${white.name} vs ${black.name}`);
-  const page = viewer.page;
-  await expect(page.getByText('Black won')).toBeVisible();
-  await expect(page.getByText('Move 4 of 4')).toBeVisible();
+
+  await expect(viewer.page.getByText('Black won')).toBeVisible();
+  await expect(viewer.page.getByText('Move 4 of 4')).toBeVisible();
+});
+
+test('the public replay steps with its buttons and with Home and End', async ({
+  white,
+  black,
+  extraPlayer,
+}) => {
+  const gameId = await finishedPublicGame(white, black);
+  const { page } = await extraPlayer();
+  await openReplay(page, gameId, `${white.name} vs ${black.name}`);
+
   await page.getByRole('button', { name: 'Previous move' }).click();
   await expect(page.getByText('Move 3 of 4')).toBeVisible();
   await page.keyboard.press('Home');
   await expect(page.getByText('Start', { exact: true })).toBeVisible();
   await page.keyboard.press('End');
+
   await expect(page.getByText('Move 4 of 4')).toBeVisible();
-  // Analysis is for the players only; no PGN either.
+});
+
+test('the public replay has no analysis and no PGN: they are for the players only', async ({
+  white,
+  black,
+  extraPlayer,
+}) => {
+  const gameId = await finishedPublicGame(white, black);
+  const { page } = await extraPlayer();
+
+  await openReplay(page, gameId, `${white.name} vs ${black.name}`);
+
   await expect(page.getByRole('link', { name: /Analy/ })).toHaveCount(0);
   await expect(page.getByText(/PGN/)).toHaveCount(0);
 });
@@ -65,9 +110,7 @@ test('a player opening their public game’s link is sent to their own Past game
   white,
   black,
 }) => {
-  const gameId = await startPublicGame(white, black);
-  await playMoves(white, black, FOOLS_MATE.moves);
-  await black.game.expectResult('You won', 'Checkmate');
+  const gameId = await finishedPublicGame(white, black);
   await black.pastGames.openWith(gameId); // saved
 
   await black.page.goto(`/games/${gameId}/replay`);
@@ -117,26 +160,48 @@ test.describe('profiles', () => {
   });
 });
 
-test('a game with Spectators Off: the badge says so, and never on the profile', async ({
+/** A game with Spectators Off that Black wins by Fool's mate. Returns its id. */
+async function finishedPrivateGame(white: Player, black: Player): Promise<string> {
+  const gameId = await startGame(white, black, { spectators: false });
+  await playMoves(white, black, FOOLS_MATE.moves);
+  await black.game.expectResult('You won', 'Checkmate');
+  return gameId;
+}
+
+test('Spectators Off: the result says only you two can see it, with no replay link', async ({
   white,
   black,
 }) => {
-  const gameId = await startGame(white, black, { spectators: false });
+  await startGame(white, black, { spectators: false });
+
   await playMoves(white, black, FOOLS_MATE.moves);
 
   await black.game.expectResult('You won', 'Checkmate');
   await expect(black.game.gameOver).toContainText('Spectators Off · only you two can see it');
   await expect(black.game.gameOver.getByRole('button', { name: /replay link/ })).toHaveCount(0);
+});
+
+test('Spectators Off: Past games marks the game, and it opens', async ({ white, black }) => {
+  const gameId = await finishedPrivateGame(white, black);
 
   const row = await black.pastGames.openWith(gameId);
+
   await expect(row).toContainText('Spectators Off');
   await row.click();
   await black.pastGames.expectSavedGameOpen(gameId);
+});
 
-  // Black's own name on the replay opens Black's profile: the game counts, but isn't listed.
+test('Spectators Off: the game is never listed on the player’s profile', async ({
+  white,
+  black,
+}) => {
+  const gameId = await finishedPrivateGame(white, black);
+  await (await black.pastGames.openWith(gameId)).click();
+  await black.pastGames.expectSavedGameOpen(gameId);
+
+  // Black's own name on the replay opens Black's profile.
   await black.page.getByRole('link', { name: black.name, exact: true }).click();
+
   await expect(black.page.getByRole('heading', { name: black.name })).toBeVisible();
-  await expect(black.page.getByText('Against people').locator('..')).toContainText('1 game'); // "1 game" (and "1 games" before the frontend's plural fix)
-  await expect(black.page.getByText('No public games yet.')).toBeVisible();
   await expect(black.page.locator(`a[href="/games/${gameId}/replay"]`)).toHaveCount(0);
 });

@@ -411,3 +411,19 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   test reads a saved record. `expectJson` returns the body as sent: zod's parsed copy drops fields
   the schema doesn't list. Requests may take 30 s (not `actionTimeout`'s 10 s) and API tests 60 s:
   a file's first test signs up its players on the busy test database.
+
+## Step 26 — Browser scenarios: one behaviour per test, accounts shared per file (GitHub issue #105)
+
+- **The browser suite follows Step 25:** combined tests split into one rule each (the end-of-game
+  popup, promotion, one device, the replay's buttons, the Spectate list, bot games, phones,
+  accessibility per screen), steps shared in helpers at the top of each file.
+- **`reuseAccounts()`** (`src/fixtures/ui.ts`): a file's White and Black, and its extra players,
+  are signed up once and kept in the worker's memory with their sessions. The `sideAccount`
+  fixture is torn down after the players' browsers, and then ends any game they still have
+  (`endGameOf`, as in the API suite), so the next test starts free. A failed test restarts the
+  worker, with new accounts. Tests that sign in, sign out or need an empty record keep new
+  accounts (`signedIn: false`, `extraPlayer({ fresh: true })`).
+- **`guest`:** a browser with no account, for the public pages and the login redirect; they signed
+  up an account they never used before.
+- **What a shared account can't check:** counts and empty lists (the record, "No public games
+  yet"). Those tests use new accounts, or check the game by its id.

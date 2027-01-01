@@ -5,13 +5,19 @@
   "description": "QuickChess end-to-end tests (Playwright): real browsers against the real frontend and backend",
   "license": "MIT",
   "type": "module",
+  "imports": {
+    "#src/*": "./src/*"
+  },
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "test": "playwright test",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=ui",
+    "test:matchmaking": "playwright test --project=matchmaking",
+    "test:ui-mode": "playwright test --ui",
     "test:headed": "playwright test --headed",
-    "test:ui": "playwright test --ui",
     "test:debug": "playwright test --debug",
     "report": "playwright show-report",
     "browsers:install": "playwright install --with-deps chromium firefox webkit",

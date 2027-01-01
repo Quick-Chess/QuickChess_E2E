@@ -20,30 +20,39 @@ accessibility scan.
 
 ## Commands
 
-| Command                                          | What                                                            |
-| ------------------------------------------------ | --------------------------------------------------------------- |
-| `npm ci` · `npm run browsers:install`            | Install; Chromium and Firefox                                   |
-| `npm test`                                       | The suite (apps running: docs/running-locally.md)               |
-| `npm run test:ui` / `test:headed` / `test:debug` | UI mode / visible browsers / inspector                          |
-| `npm run check`                                  | Type check, ESLint, Prettier (what CI checks besides the suite) |
-| `npm run serve:frontend`                         | Serve the frontend's build on :4173 like production             |
+| Command                                               | What                                                            |
+| ----------------------------------------------------- | --------------------------------------------------------------- |
+| `npm ci` · `npm run browsers:install`                 | Install; Chromium, Firefox and WebKit                           |
+| `npm test`                                            | The whole suite (apps running: docs/running-locally.md)         |
+| `npm run test:api` / `test:ui` / `test:matchmaking`   | One project: the API suite / the browser suite / the Play tests |
+| `npm run test:ui-mode` / `test:headed` / `test:debug` | Playwright's UI mode / visible browsers / inspector             |
+| `npm run check`                                       | Type check, ESLint, Prettier (what CI checks besides the suite) |
+| `npm run serve:frontend`                              | Serve the frontend's build on :4173 like production             |
 
 ## Layout
 
 ```
-playwright.config.ts   projects: setup → e2e; retries and reporters for CI
-src/config.ts          settings from the environment (zod)
-src/accounts.ts        new throwaway accounts (playerAccount, throwawayAccount)
-src/api.ts             backend API for setup only: signUpAccount (sign-up + the email code), health
-src/fixtures.ts        test + white/black players (own browsers), phones, extraPlayer(), secondDevice(), startGame()
-src/a11y.ts            expectAccessible (axe-core), expectNoSidewaysScroll
-src/pages/             page objects (BotSetupPage, AnalysisPage for #14); expect…() methods assert
-src/chess.ts           move sequences (FOOLS_MATE, OPENING)
-tests/                 global.setup.ts (the backend is ready), *.spec.ts
-scripts/               serve-frontend.mjs (Amplify-like static server), summary.mjs (CI summary),
-                       report-site.mjs (the report home page), tls-proxy.mjs (HTTPS in CI)
-.github/workflows/     e2e.yml (reusable: builds both apps, runs, uploads the report site), pr-checks.yml,
-                       pages.yml (main: runs e2e.yml, publishes the site to GitHub Pages)
+playwright.config.ts        projects: setup → api, ui, matchmaking (one worker); retries and reporters for CI
+src/                        imported as #src/… (package.json "imports")
+  config/env.ts             settings from the environment (zod)
+  data/accounts.ts          Account, Side; new throwaway accounts (playerAccount, throwawayAccount)
+  data/chess.ts             move sequences (FOOLS_MATE, OPENING)
+  api/setup.ts              backend API for setup: apiContext, signUpAccount (sign-up + the email code), health
+  api/client.ts             the API suite's HTTP client, expectError, GameSocket (the game WebSocket)
+  api/matchmaking.ts        Play over the API (play, search), for both suites' Play tests
+  fixtures/ui.ts            browser test: white/black (own browsers), phones, extraPlayer(), secondDevice(), startGame()
+  fixtures/api.ts           API test: newPlayer(), openSocket(), takeSeat(), game()
+  fixtures/api-players.ts   API players for browser tests (apiPlayer, disposeApiPlayers)
+  ui/pages/                 page objects; their expect…() methods assert
+  ui/a11y.ts                expectAccessible (axe-core), expectNoSidewaysScroll
+tests/
+  setup/                    backend-ready.setup.ts (the backend is ready)
+  api/<area>/               auth, games, realtime, spectating, history, bots, platform, matchmaking
+  ui/<area>/                auth, lobby, game, spectating, history, bots, devices, accessibility, site, matchmaking
+scripts/                    serve-frontend.mjs (Amplify-like static server), summary.mjs (CI summary),
+                            report-site.mjs (the report home page), tls-proxy.mjs (HTTPS in CI)
+.github/workflows/          e2e.yml (reusable: builds both apps, runs, uploads the report site), pr-checks.yml,
+                            pages.yml (main: runs e2e.yml, publishes the site to GitHub Pages)
 ```
 
 ## Rules
@@ -53,8 +62,10 @@ scripts/               serve-frontend.mjs (Amplify-like static server), summary.
 - Each test plays **its own game on accounts of its own** (signed up when it starts) and finds the
   game by id: one device per account and one game per player (backend #163, #175) rule out
   sharing. Tests that sign in or out use `signedIn: false`.
-- The API is for setup only, never to fake a player's action.
-- Accounts: every test signs up its own (`src/accounts.ts`, docs/test-accounts.md); no secrets.
+- In browser tests the API is for setup only, never to fake a player's action.
+- A new test goes in its suite and feature folder (`tests/ui/<area>/` or `tests/api/<area>/`).
+  Anything that presses Play goes in a `matchmaking/` folder: that project runs one test at a time.
+- Accounts: every test signs up its own (`src/data/accounts.ts`, docs/test-accounts.md); no secrets.
   Never commit `.env`. The test database is public: fake data only.
 - Comments and docs in plain English explaining why; record design choices in DECISIONS.md.
 

@@ -17,7 +17,7 @@ CORS_ORIGINS=http://localhost:4173 npm run dev     # API on http://localhost:300
 ```
 
 `CORS_ORIGINS` must allow the frontend's address below. To run the spectator limit test
-(`tests/api/spectators.api.spec.ts`), give the backend **and** the tests `MAX_SPECTATORS_PER_GAME=2`,
+(`tests/api/spectating/spectators.spec.ts`), give the backend **and** the tests `MAX_SPECTATORS_PER_GAME=2`,
 as CI does; without it in the tests' environment, that one test is skipped.
 
 Every test signs up accounts and enters their email code, so the backend also needs
@@ -54,15 +54,16 @@ npm test
 
 No accounts to set up: every test signs up its own players (docs/test-accounts.md).
 
-| Command                                 | What                                                       |
-| --------------------------------------- | ---------------------------------------------------------- |
-| `npm test -- tests/checkmate.spec.ts`   | One file                                                   |
-| `npm test -- -g "Fool"`                 | Tests whose title matches                                  |
-| `npm run test:ui`                       | UI mode: watch, pick tests, time-travel through every step |
-| `npm run test:headed`                   | Show the browsers                                          |
-| `npm run test:debug`                    | Step through with the inspector                            |
-| `npm run report`                        | Open the last HTML report                                  |
-| `npx playwright show-trace <trace.zip>` | Open a trace from a CI artifact                            |
+| Command                                             | What                                                          |
+| --------------------------------------------------- | ------------------------------------------------------------- |
+| `npm test -- tests/ui/game/checkmate.spec.ts`       | One file                                                      |
+| `npm test -- -g "Fool"`                             | Tests whose title matches                                     |
+| `npm run test:ui-mode`                              | UI mode: watch, pick tests, time-travel through every step    |
+| `npm run test:api` / `test:ui` / `test:matchmaking` | One project: the API suite, the browser suite, the Play tests |
+| `npm run test:headed`                               | Show the browsers                                             |
+| `npm run test:debug`                                | Step through with the inspector                               |
+| `npm run report`                                    | Open the last HTML report                                     |
+| `npx playwright show-trace <trace.zip>`             | Open a trace from a CI artifact                               |
 
 ## HTTPS, like CI
 

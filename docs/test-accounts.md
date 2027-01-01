@@ -7,10 +7,10 @@ database (GitHub issues #22, #61):
 
 | Account           | Plays                                          | Made by                                                                      |
 | ----------------- | ---------------------------------------------- | ---------------------------------------------------------------------------- |
-| `e2etmp_w_…`      | White (Chromium, or the Android phone)         | the `white` / `phones` fixture, when the test starts (`src/fixtures.ts`)     |
+| `e2etmp_w_…`      | White (Chromium, or the Android phone)         | the `white` / `phones` fixture, when the test starts (`src/fixtures/ui.ts`)  |
 | `e2etmp_b_…`      | Black (Firefox, or the iPhone)                 | the `black` / `phones` fixture, when the test starts                         |
 | `e2etmp_…` (more) | anyone else, and players that start logged out | the test that needs them (`extraPlayer()`, `signedIn: false`, sign-up tests) |
-| `e2etmp_…`        | the API suite's players                        | `newPlayer()` / `game()` (`src/api-fixtures.ts`)                             |
+| `e2etmp_…`        | the API suite's players                        | `newPlayer()` / `game()` (`src/fixtures/api.ts`)                             |
 
 - **Why per test:**
   - one device per account (backend PR #163): a sign-in ends the account's other sessions, so a

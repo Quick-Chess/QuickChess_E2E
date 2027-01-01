@@ -1,0 +1,79 @@
+/**
+ * Phones: an emulated Android phone (Pixel 7, Chromium) plays an emulated iPhone (iPhone 15,
+ * WebKit, Safari's engine). Moves are tapped; the screens fit the phone's width.
+ */
+import { expectNoSidewaysScroll } from '#src/ui/a11y.ts';
+import { FOOLS_MATE } from '#src/data/chess.ts';
+import { expect, test } from '#src/fixtures/ui.ts';
+
+test("a game between an Android phone and an iPhone, by tapping: Fool's mate", async ({
+  phones: { android, iphone },
+}) => {
+  expect(android.touch && iphone.touch).toBe(true);
+  expect(iphone.browserName).toBe(process.env.IPHONE_BROWSER ?? 'webkit');
+
+  await android.lobby.goto();
+  await expectNoSidewaysScroll(android.page);
+  const gameId = await android.lobby.createGame('white');
+  await iphone.game.goto(gameId);
+  await expectNoSidewaysScroll(iphone.page);
+
+  // On phones the game actions sit in a bar at the bottom of the screen.
+  await expect(android.game.actions).toBeVisible();
+  await expect(android.game.actions).toHaveCSS('position', 'fixed');
+
+  const [w1, b1, w2, b2] = FOOLS_MATE.moves;
+  await android.game.play(w1);
+  await iphone.game.play(b1);
+  await android.game.play(w2);
+  await iphone.game.play(b2);
+
+  await iphone.game.expectResult('You won', 'Checkmate.');
+  await android.game.expectResult('You lost', 'Checkmate.');
+  await expectNoSidewaysScroll(android.page);
+});
+
+test('the lobby, Past games and Insights fit a phone screen', async ({ phones: { iphone } }) => {
+  for (const [path, heading] of [
+    ['/lobby', 'Lobby'],
+    ['/past-games', 'Past games'],
+    ['/insights', 'Insights'],
+    ['/docs', undefined],
+    ['/download', undefined],
+  ] as const) {
+    await iphone.page.goto(path);
+    await expect(
+      heading
+        ? iphone.page.getByRole('heading', { name: heading, level: 1 })
+        : iphone.page.getByRole('heading', { level: 1 }),
+    ).toBeVisible();
+    await expectNoSidewaysScroll(iphone.page);
+  }
+  // Logged in all along (not the login form, which also has a heading).
+  await iphone.page.goto('/lobby');
+  await iphone.header.expectLoggedInAs(iphone.name);
+});
+
+test('playing the computer on a phone: the setup, tapping moves, the result and the analysis fit', async ({
+  phones: { android },
+}) => {
+  // The run's White account: the only test that plays the computer on it (one at a time).
+  await android.botSetup.goto();
+  await expectNoSidewaysScroll(android.page);
+  const gameId = await android.botSetup.startGame('Juno', 'White');
+  await expectNoSidewaysScroll(android.page);
+  await expect(android.game.actions).toHaveCSS('position', 'fixed');
+
+  const [f3, , g4] = FOOLS_MATE.moves;
+  await android.game.play(f3);
+  await android.game.expectPieceOn('e5', 'bP');
+  await android.game.play(g4);
+  await android.game.expectResult('Juno wins', 'Checkmate.');
+  await expectNoSidewaysScroll(android.page);
+
+  await android.page.goto(`/past-games/${gameId}`);
+  await android.pastGames.expectSavedGameOpen(gameId);
+  await android.analysis.openFromReplay(gameId);
+  await android.analysis.expectDone();
+  await expectNoSidewaysScroll(android.page);
+});

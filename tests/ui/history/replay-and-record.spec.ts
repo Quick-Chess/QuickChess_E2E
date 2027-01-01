@@ -67,8 +67,8 @@ test('the replay: Previous move steps back; a click on a move jumps to it', asyn
   white,
   black,
 }) => {
+  // The replay opens at the last position (the mate).
   const { pastGames, game } = await replayOfFoolsMate(white, black);
-  await pastGames.step('Last position').click();
 
   await pastGames.step('Previous move').click();
   await game.expectPieceOn('d8', 'bQ');

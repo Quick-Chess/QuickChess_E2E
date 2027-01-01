@@ -71,6 +71,9 @@ test('"Play here" on the first device: told it signed in elsewhere, and it stays
   await white.page.getByRole('button', { name: 'Play here' }).click();
 
   await white.login.expectSignedInElsewhere();
+  // Until the app removes the cookie, the 5-minute session cache (qc.session_data) still opens
+  // the lobby (backend auth.ts cookieCache).
+  await white.header.expectSessionCookieGone();
   await white.page.goto('/lobby');
   await expect(white.page.getByRole('heading', { name: 'Log in' })).toBeVisible();
 });

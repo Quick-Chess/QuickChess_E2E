@@ -26,6 +26,15 @@ export class Header {
       .toBe(false);
   }
 
+  /** This browser's session cookie is gone (the app removes it a moment after a sign-out). */
+  async expectSessionCookieGone(): Promise<void> {
+    await expect
+      .poll(async () => (await this.page.context().cookies()).some(isSessionCookie), {
+        message: 'the app removed the ended session’s cookie',
+      })
+      .toBe(false);
+  }
+
   async expectLoggedInAs(username: string): Promise<void> {
     await expect(this.page.getByRole('banner')).toContainText(username);
   }

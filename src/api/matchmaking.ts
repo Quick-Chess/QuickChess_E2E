@@ -4,7 +4,9 @@
  * run one at a time (the "matchmaking" project): Play pairs ANY two searchers on the server.
  */
 import { expect } from '@playwright/test';
-import { body, GameSocket, type ApiPlayer } from './client.ts';
+import { expectJson, type ApiPlayer } from './http.ts';
+import { playerGameSchema } from './schemas.ts';
+import { GameSocket } from './socket.ts';
 
 /** A search shorter than this is "short" (the end-to-end backend's); else the expiry tests skip. */
 export const SHORT_SEARCH_MS = 60_000;
@@ -14,9 +16,7 @@ export const play = (player: ApiPlayer) => player.http.post('/games/play');
 
 /** Play over the API, then the search's page connects (as the website does right after). */
 export async function search(player: ApiPlayer) {
-  const response = await play(player);
-  expect(response.status(), await response.text()).toBe(201);
-  const game = await body(response);
+  const game = await expectJson(await play(player), 201, playerGameSchema);
   expect(game.status).toBe('waiting');
   const socket = await GameSocket.join(game.gameId, player);
   return { game, socket };

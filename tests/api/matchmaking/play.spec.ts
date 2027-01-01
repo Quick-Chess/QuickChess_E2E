@@ -7,115 +7,126 @@
  * on the server, so a search from a test running in parallel could be matched with this test's
  * player. The "matchmaking" project (playwright.config.ts) runs tests/ui/matchmaking and
  * tests/api/matchmaking on one worker; every other spec creates games by link (or against the
- * computer), which Play never matches. Each test also ends with no search left behind: it was
- * matched, cancelled, expired, or its page closed (the server ends a search the moment its page
- * goes away).
+ * computer), which Play never matches. Each test ends with no search left behind: the file's
+ * cleanup cancels any (reusePlayers).
  *
  * The search's length: the end-to-end backend sets PLAY_SEARCH_TIMEOUT_MS short
- * (.github/workflows/e2e.yml); against a server with the 5-minute default the expiry tests are
+ * (.github/workflows/e2e.yml); against a server with the 5-minute default the expiry test is
  * skipped.
  */
-import type { APIRequestContext } from '@playwright/test';
-import { body, expectError, GameSocket, newHttpClient } from '#src/api/client.ts';
+import { expectError, expectJson, newHttpClient } from '#src/api/http.ts';
 import { play, search, SHORT_SEARCH_MS } from '#src/api/matchmaking.ts';
-import { expect, test } from '#src/fixtures/api.ts';
-import { apiPlayer, disposeApiPlayers } from '#src/fixtures/api-players.ts';
+import { playerGameSchema, spectateListSchema } from '#src/api/schemas.ts';
+import { GameSocket } from '#src/api/socket.ts';
+import { expect, reusePlayers, test } from '#src/fixtures/api.ts';
 
-test.afterEach(disposeApiPlayers);
+const players = reusePlayers();
 
-test.describe('Play over the API and the WebSocket', () => {
-  test('the second Play is matched into the first search: 201 active, the other colour', async () => {
-    const [alice, bob] = [await apiPlayer(), await apiPlayer()];
-    const { game: searching, socket } = await search(alice);
-    expect(searching).toMatchObject({ visibility: 'public', matchmaking: true });
-    expect(Number(searching.searchMsLeft)).toBeGreaterThan(0);
+test('a search: public, a Play game, with the time left to find someone', async () => {
+  const [alice] = await players.take(1);
 
-    const response = await play(bob);
+  const { game } = await search(alice);
 
-    expect(response.status()).toBe(201);
-    const matched = await body(response);
-    expect(matched).toMatchObject({
-      gameId: searching.gameId,
-      status: 'active',
-      searchMsLeft: null,
-    });
-    expect(matched.yourColor).not.toBe(searching.yourColor);
-    const state = await socket.nextState((game) => game.status === 'active');
-    expect(state.gameId).toBe(searching.gameId);
-    socket.close();
-  });
+  expect(game).toMatchObject({ visibility: 'public', matchmaking: true });
+  // The colour is random: the other seat is the empty one.
+  expect(game[game.yourColor === 'white' ? 'black' : 'white']).toBeNull();
+  expect(game.searchMsLeft).toBeGreaterThan(0);
+});
 
-  test('a search is not in the Spectate list (#243); once matched, it is', async () => {
-    const [alice, bob, viewer] = [await apiPlayer(), await apiPlayer(), await apiPlayer()];
-    const { game, socket } = await search(alice);
-    const listed = async () =>
-      (
-        await body<{ games: { gameId: string }[] }>(await viewer.http.get('/games/spectate'))
-      ).games.map((tile) => tile.gameId);
-    expect(await listed()).not.toContain(game.gameId);
+test('the second Play is matched into the first search: 201 active, the other colour', async () => {
+  const [alice, bob] = await players.take(2);
+  const { game: searching } = await search(alice);
 
-    await play(bob);
+  const matched = await expectJson(await play(bob), 201, playerGameSchema);
 
-    expect(await listed()).toContain(game.gameId);
-    socket.close();
-  });
+  expect(matched).toMatchObject({ gameId: searching.gameId, status: 'active', searchMsLeft: null });
+  expect(matched.yourColor).not.toBe(searching.yourColor);
+});
 
-  test('Play again while searching → 409 GAME_IN_PROGRESS', async () => {
-    const alice = await apiPlayer();
-    const { socket } = await search(alice);
+test('the searcher’s connection hears the game start', async () => {
+  const [alice, bob] = await players.take(2);
+  const { game, socket } = await search(alice);
 
-    await expectError(await play(alice), 409, 'GAME_IN_PROGRESS');
-    socket.close();
-  });
+  await play(bob);
 
-  test('not signed in → 401', async () => {
-    const http: APIRequestContext = await newHttpClient();
-    expect((await http.post('/games/play')).status()).toBe(401);
-    await http.dispose();
-  });
+  expect((await socket.nextState((g) => g.status === 'active')).gameId).toBe(game.gameId);
+});
 
-  test('anyone else connecting to a search → closed 4404; GET → 404', async () => {
-    const [alice, carol] = [await apiPlayer(), await apiPlayer()];
-    const { game, socket } = await search(alice);
-
-    await expectError(await carol.http.get(`/games/${game.gameId}`), 404, 'GAME_NOT_FOUND');
-    const intruder = await GameSocket.connect(game.gameId, { cookie: await carol.cookie() });
-    expect((await intruder.closed).code).toBe(4404);
-    socket.close();
-  });
-
-  test('the search’s connection closes → the search is gone (DELETE answers 404)', async () => {
-    const alice = await apiPlayer();
-    const { game, socket } = await search(alice);
-
-    socket.close();
-    await socket.closed;
-
-    await expect
-      .poll(async () => (await alice.http.delete(`/games/${game.gameId}`)).status())
-      .toBe(404);
-  });
-
-  test('DELETE cancels a search: its connection closes with 4000', async () => {
-    const alice = await apiPlayer();
-    const { game, socket } = await search(alice);
-
-    expect((await alice.http.delete(`/games/${game.gameId}`)).status()).toBe(204);
-
-    expect((await socket.closed).code).toBe(4000);
-  });
-
-  test('nobody in time → the connection closes with 4001 "No opponent found"', async () => {
-    const alice = await apiPlayer();
-    const { game, socket } = await search(alice);
-    // eslint-disable-next-line playwright/no-skipped-test -- locally, only where the server searches for 5 minutes (CI is short)
-    test.skip(
-      Number(game.searchMsLeft) > SHORT_SEARCH_MS,
-      'the server searches for the full 5 minutes',
+test('a search is not in the Spectate list (#243); once matched, it is', async () => {
+  const [alice, bob, viewer] = await players.take(3);
+  const { game } = await search(alice);
+  const listed = async () =>
+    (await expectJson(await viewer.http.get('/games/spectate'), 200, spectateListSchema)).games.map(
+      (tile) => tile.gameId,
     );
-    test.setTimeout(Number(game.searchMsLeft) + 30_000);
+  expect(await listed()).not.toContain(game.gameId);
 
-    expect(await socket.closed).toEqual({ code: 4001, reason: 'No opponent found' });
-    await expectError(await alice.http.get(`/games/${game.gameId}`), 404, 'GAME_NOT_FOUND');
-  });
+  await play(bob);
+
+  expect(await listed()).toContain(game.gameId);
+});
+
+test('Play again while searching → 409 GAME_IN_PROGRESS', async () => {
+  const [alice] = await players.take(1);
+  await search(alice);
+
+  await expectError(await play(alice), 409, 'GAME_IN_PROGRESS');
+});
+
+test('not signed in → 401 MISSING_TOKEN', async () => {
+  const http = await newHttpClient();
+
+  await expectError(await http.post('/games/play'), 401, 'MISSING_TOKEN');
+  await http.dispose();
+});
+
+test('anyone else reading a search → 404 GAME_NOT_FOUND', async () => {
+  const [alice, carol] = await players.take(2);
+  const { game } = await search(alice);
+
+  await expectError(await carol.http.get(`/games/${game.gameId}`), 404, 'GAME_NOT_FOUND');
+});
+
+test('anyone else connecting to a search → closed with 4404', async () => {
+  const [alice, carol] = await players.take(2);
+  const { game } = await search(alice);
+
+  const intruder = await GameSocket.connect(game.gameId, { cookie: await carol.cookie() });
+
+  expect((await intruder.closed).code).toBe(4404);
+});
+
+test('the search’s connection closes → the search is gone (DELETE answers 404)', async () => {
+  const [alice] = await players.take(1);
+  const { game, socket } = await search(alice);
+
+  socket.close();
+  await socket.closed;
+
+  await expect
+    .poll(async () => (await alice.http.delete(`/games/${game.gameId}`)).status())
+    .toBe(404);
+});
+
+test('DELETE cancels a search: its connection closes with 4000', async () => {
+  const [alice] = await players.take(1);
+  const { game, socket } = await search(alice);
+
+  expect((await alice.http.delete(`/games/${game.gameId}`)).status()).toBe(204);
+
+  expect((await socket.closed).code).toBe(4000);
+});
+
+test('nobody in time → closed with 4001 "No opponent found"; the search is gone', async () => {
+  const [alice] = await players.take(1);
+  const { game, socket } = await search(alice);
+  // eslint-disable-next-line playwright/no-skipped-test -- locally, only where the server searches for 5 minutes (CI is short)
+  test.skip(
+    Number(game.searchMsLeft) > SHORT_SEARCH_MS,
+    'the server searches for the full 5 minutes',
+  );
+  test.setTimeout(Number(game.searchMsLeft) + 30_000);
+
+  expect(await socket.closed).toEqual({ code: 4001, reason: 'No opponent found' });
+  await expectError(await alice.http.get(`/games/${game.gameId}`), 404, 'GAME_NOT_FOUND');
 });

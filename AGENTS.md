@@ -38,10 +38,15 @@ src/                        imported as #src/… (package.json "imports")
   data/accounts.ts          Account, Side; new throwaway accounts (playerAccount, throwawayAccount)
   data/chess.ts             move sequences (FOOLS_MATE, OPENING)
   api/setup.ts              backend API for setup: apiContext, signUpAccount (sign-up + the email code), health
-  api/client.ts             the API suite's HTTP client, expectError, GameSocket (the game WebSocket)
+  api/http.ts               the API suite's HTTP client: players, createGame, expectJson, expectError, finishGame
+  api/socket.ts             GameSocket (the game WebSocket); client.ts re-exports http and socket
+  api/schemas.ts            the answers' shapes (zod), from the backend's types
+  api/pool.ts               the file's shared players (reusePlayers) and their cleanup
+  api/bots.ts               bot games over the API
+  api/timing.ts             every request's time, by route (reporting/api-timings-reporter.ts reports them)
   api/matchmaking.ts        Play over the API (play, search), for both suites' Play tests
   fixtures/ui.ts            browser test: white/black (own browsers), phones, extraPlayer(), secondDevice(), startGame()
-  fixtures/api.ts           API test: newPlayer(), openSocket(), takeSeat(), game()
+  fixtures/api.ts           API test: reusePlayers(), newPlayer(), liveGame(), openSocket(), takeSeat(), game()
   fixtures/api-players.ts   API players for browser tests (apiPlayer, disposeApiPlayers)
   ui/pages/                 page objects; their expect…() methods assert
   ui/a11y.ts                expectAccessible (axe-core), expectNoSidewaysScroll
@@ -59,13 +64,16 @@ scripts/                    serve-frontend.mjs (Amplify-like static server), sum
 
 - Tests act and assert like a player: roles and labels, the visible text. No sleeps
   (`waitForTimeout` is a lint error); wait for states. Details: docs/writing-tests.md.
-- Each test plays **its own game on accounts of its own** (signed up when it starts) and finds the
-  game by id: one device per account and one game per player (backend #163, #175) rule out
+- Each browser test plays **its own game on accounts of its own** (signed up when it starts) and finds
+  the game by id: one device per account and one game per player (backend #163, #175) rule out
   sharing. Tests that sign in or out use `signedIn: false`.
+- API tests: one behaviour per test; a file's tests share its players (`reusePlayers()`), freed
+  after each test; `newPlayer()` only for an account whose session ends or is deleted. Answers are
+  checked with `expectJson` and a schema from `src/api/schemas.ts`.
 - In browser tests the API is for setup only, never to fake a player's action.
 - A new test goes in its suite and feature folder (`tests/ui/<area>/` or `tests/api/<area>/`).
   Anything that presses Play goes in a `matchmaking/` folder: that project runs one test at a time.
-- Accounts: every test signs up its own (`src/data/accounts.ts`, docs/test-accounts.md); no secrets.
+- Accounts: throwaway ones only, signed up by the tests (`src/data/accounts.ts`, docs/test-accounts.md); no secrets.
   Never commit `.env`. The test database is public: fake data only.
 - Comments and docs in plain English explaining why; record design choices in DECISIONS.md.
 

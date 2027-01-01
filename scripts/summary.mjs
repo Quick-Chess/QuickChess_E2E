@@ -50,3 +50,7 @@ for (const p of problems) {
 }
 if (problems.length > 0)
   console.log("\nThe HTML report (traces, screenshots, videos) is in the run's artifacts.");
+
+// The API response-time report (src/reporting/api-timings-reporter.ts), when the suite made requests.
+const timings = 'test-results/api-timings.md';
+if (existsSync(timings)) console.log(`\n${readFileSync(timings, 'utf8')}`);

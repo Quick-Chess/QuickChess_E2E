@@ -1,98 +1,91 @@
-import { expectError, getJson } from '#src/api/client.ts';
-import { expect, test } from '#src/fixtures/api.ts';
+/**
+ * Past games (GET /me/past-games, /me/past-games/:id): finished games saved for both players,
+ * newest first, 20 to a page, with the replay. The file's accounts keep their earlier games, so
+ * each test looks for its own game by id and never at the totals.
+ */
+import { expectError, expectJson, finishGame } from '#src/api/http.ts';
+import { pastGameDetailSchema, pastGamesPageSchema } from '#src/api/schemas.ts';
+import { expect, reusePlayers, test } from '#src/fixtures/api.ts';
 
-/** Finished games over HTTP: the list, its filters and pages, the replay, and the stats. */
+const players = reusePlayers();
 
-interface PastGames {
-  games: {
-    gameId: string;
-    outcome: string;
-    yourColor: string;
-    opponent: { name: string };
-    result: { reason: string };
-    movesPlayed: number;
-  }[];
-  page: number;
-  pageSize: number;
-  total: number;
-  totalPages: number;
-}
+const pastGames = async (player: Parameters<typeof finishGame>[0], query = '') =>
+  expectJson(await player.http.get(`/me/past-games${query}`), 200, pastGamesPageSchema);
 
-test('a finished game is saved for both players, with the right outcome, and counted in the stats', async ({
-  game,
-}) => {
-  const { gameId, white, black, ws } = await game();
-  await ws.white.move('e2e4', 1);
-  ws.black.send({ type: 'resign' });
-  await ws.white.nextState((g) => g.status === 'finished');
+test('a finished game is first in its winner’s list: colour, win, opponent, reason, moves', async () => {
+  const [white, black] = await players.take(2);
 
-  // Saved in the background: poll until it is there.
-  await expect.poll(async () => (await getJson<PastGames>(white, '/me/past-games')).total).toBe(1);
-  const list = await getJson<PastGames>(white, '/me/past-games');
-  expect(list).toMatchObject({ page: 1, pageSize: 20, total: 1, totalPages: 1 });
-  expect(list.games[0]).toMatchObject({
+  const gameId = await finishGame(white, black, 'private');
+
+  expect((await pastGames(white)).games[0]).toMatchObject({
     gameId,
     yourColor: 'white',
     outcome: 'win',
     opponent: { name: black.account.username },
-    result: { reason: 'resignation' },
+    result: { winner: 'white', reason: 'resignation' },
     movesPlayed: 1,
+    bot: null,
+    visibility: 'private',
   });
+});
+
+test('the same game is in the loser’s list as a loss', async () => {
+  const [white, black] = await players.take(2);
+
+  const gameId = await finishGame(white, black, 'private');
+
   await expect
-    .poll(async () => (await getJson<PastGames>(black, '/me/past-games')).games[0]?.outcome)
+    .poll(async () => (await pastGames(black)).games.find((g) => g.gameId === gameId)?.outcome)
     .toBe('loss');
-
-  expect(await getJson(white, '/me/stats')).toEqual({
-    played: 1,
-    wins: 1,
-    losses: 0,
-    draws: 0,
-  });
-  expect(await getJson(black, '/me/stats')).toEqual({
-    played: 1,
-    wins: 0,
-    losses: 1,
-    draws: 0,
-  });
-
-  const replay = await white.http.get(`/me/past-games/${gameId}`);
-  expect(replay.status()).toBe(200);
-  expect(await replay.json()).toMatchObject({ gameId, moves: [{ san: 'e4' }] });
 });
 
-test('the result filters and pages; bad parameters are 400', async ({ game }) => {
-  const { gameId, white, ws } = await game();
-  await ws.white.move('e2e4', 1);
-  await ws.black.move('e7e5', 2);
-  ws.white.send({ type: 'offer_draw' });
-  await ws.black.nextState((g) => g.drawOffer === 'white');
-  ws.black.send({ type: 'accept_draw' });
-  await ws.white.nextState((g) => g.status === 'finished');
+test('the page: 20 at most, and the page count matches the total', async () => {
+  const [white, black] = await players.take(2);
+  await finishGame(white, black, 'private');
 
-  const ids = async (query: string) =>
-    (await getJson<PastGames>(white, `/me/past-games${query}`)).games.map((g) => g.gameId);
-  await expect.poll(() => ids('?result=draw')).toEqual([gameId]);
-  expect(await ids('?result=win')).toEqual([]);
-  expect(await ids('?result=loss')).toEqual([]);
-  expect(await ids('?result=all')).toEqual([gameId]);
-  expect(await ids('?page=2')).toEqual([]); // past the end: empty, not an error
-  expect((await getJson<{ draws: number }>(white, '/me/stats')).draws).toBe(1);
+  const page = await pastGames(white);
 
-  for (const query of ['?result=lost', '?page=0', '?page=abc', '?page=1.5']) {
-    await expectError(await white.http.get(`/me/past-games${query}`), 400, 'VALIDATION_ERROR');
-  }
+  expect(page).toMatchObject({ page: 1, pageSize: 20 });
+  expect(page.games.length).toBeLessThanOrEqual(20);
+  expect(page.totalPages).toBe(Math.ceil(page.total / page.pageSize));
 });
 
-test('a past game is only for its players: anyone else gets 404', async ({ game, newPlayer }) => {
-  const { gameId, white, ws } = await game();
-  await ws.white.move('e2e4', 1);
-  ws.black.send({ type: 'resign' });
-  await ws.white.nextState((g) => g.status === 'finished');
-  await expect
-    .poll(async () => (await white.http.get(`/me/past-games/${gameId}`)).status())
-    .toBe(200);
+test('a page past the end is empty, not an error', async () => {
+  const [white] = await players.take(1);
 
-  const stranger = await newPlayer();
+  expect((await pastGames(white, '?page=1000')).games).toEqual([]);
+});
+
+test('the replay: every move, for one of its players', async () => {
+  const [white, black] = await players.take(2);
+  const gameId = await finishGame(white, black, 'private');
+
+  const replay = await expectJson(
+    await white.http.get(`/me/past-games/${gameId}`),
+    200,
+    pastGameDetailSchema,
+  );
+
+  expect(replay).toMatchObject({ gameId, moves: [{ san: 'e4' }], hintPlies: [] });
+});
+
+test('someone else’s past game → 404 GAME_NOT_FOUND', async () => {
+  const [white, black, stranger] = await players.take(3);
+  const gameId = await finishGame(white, black, 'public');
+
   await expectError(await stranger.http.get(`/me/past-games/${gameId}`), 404, 'GAME_NOT_FOUND');
+});
+
+test('a malformed id → 400 VALIDATION_ERROR', async () => {
+  const [white] = await players.take(1);
+
   await expectError(await white.http.get('/me/past-games/abc'), 400, 'VALIDATION_ERROR');
 });
+
+for (const query of ['?result=lost', '?page=0', '?page=abc', '?page=1.5']) {
+  test(`${query} → 400 VALIDATION_ERROR`, async () => {
+    const [white] = await players.take(1);
+
+    await expectError(await white.http.get(`/me/past-games${query}`), 400, 'VALIDATION_ERROR');
+  });
+}

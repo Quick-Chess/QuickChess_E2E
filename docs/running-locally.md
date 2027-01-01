@@ -20,6 +20,10 @@ CORS_ORIGINS=http://localhost:4173 npm run dev     # API on http://localhost:300
 (`tests/api/spectators.api.spec.ts`), give the backend **and** the tests `MAX_SPECTATORS_PER_GAME=2`,
 as CI does; without it in the tests' environment, that one test is skipped.
 
+Every test signs up accounts and enters their email code, so the backend also needs
+`TEST_VERIFICATION_CODE=123456` (already in its `.env.example`) and high limits:
+`RATE_LIMIT_SIGN_IN=1000 RATE_LIMIT_SIGN_UP=1000 RATE_LIMIT_VERIFY_EMAIL=1000`.
+
 ## 2. The frontend, built like production
 
 In `QuickChess_Frontend`:

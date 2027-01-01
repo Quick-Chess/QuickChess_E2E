@@ -353,3 +353,14 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
 - `spectators.spec.ts`: the player creates a game, a friend watches it from Spectate (Hide waiting
   games off), the player cancels it → without a reload, the friend sees "This game was closed" and
   no board. The bug was the board staying until a reload.
+
+## Step 23 — New accounts enter an email code (GitHub issue #99, backend #18, frontend #215)
+
+- **A known code, not an inbox:** `TEST_VERIFICATION_CODE=123456` in `e2e.yml`, read by the backend
+  (every code is that one) and by the tests. The backend refuses it outside the test database. _Not
+  taken:_ turning verification off for the tests (they would no longer use the real path), a fake
+  email server.
+- **`signUpAccount`** signs up and enters the code, for the browser and the API tests;
+  `SignupPage.verifyEmail` does it on the page.
+- **Both work with apps from before #18**, where signing up logs in at once: this is merged first, and
+  the nightly run must pass meanwhile. The two checks for that can go once both apps have it.

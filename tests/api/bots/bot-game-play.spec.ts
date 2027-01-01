@@ -43,11 +43,13 @@ test("the bot's Fool's mate ends the game: checkmate, the bot wins", async ({ op
   });
 });
 
+// A new account: the file's shared player finishes bot games in other tests, saved in the
+// background, so a before-and-after count on it could catch one of them late.
 test('a finished bot game: in past games against the computer, and in the bot record only', async ({
+  newPlayer,
   openSocket,
 }) => {
-  const [player] = await players.take(1);
-  const before = { bot: await statsOf(player, 'bot'), human: await statsOf(player, 'human') };
+  const player = await newPlayer();
   const { gameId } = await startBotGame(player);
   const ws = await openSocket(gameId, player);
   await ws.move('f2f3', 2);
@@ -64,12 +66,8 @@ test('a finished bot game: in past games against the computer, and in the bot re
     ).games.map((g) => g.gameId);
   await expect.poll(() => listed('bot')).toContain(gameId);
   expect(await listed('human')).not.toContain(gameId);
-  expect(await statsOf(player, 'bot')).toEqual({
-    ...before.bot,
-    played: before.bot.played + 1,
-    losses: before.bot.losses + 1,
-  });
-  expect(await statsOf(player, 'human')).toEqual(before.human);
+  expect(await statsOf(player, 'bot')).toEqual({ played: 1, wins: 0, losses: 1, draws: 0 });
+  expect(await statsOf(player, 'human')).toEqual({ played: 0, wins: 0, losses: 0, draws: 0 });
 });
 
 test('a takeback before any move → TAKEBACK_NOT_AVAILABLE', async ({ openSocket }) => {

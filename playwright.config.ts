@@ -69,7 +69,8 @@ export default defineConfig({
       dependencies: ['setup'],
       testMatch: /tests[\\/]api[\\/].*\.spec\.ts$/,
       testIgnore: MATCHMAKING,
-      timeout: 30_000,
+      // A file's first test signs up its players (several seconds each on the test database).
+      timeout: 60_000,
     },
     {
       name: 'ui',

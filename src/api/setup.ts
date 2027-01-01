@@ -17,6 +17,8 @@ export async function apiContext(): Promise<APIRequestContext> {
       extraHTTPHeaders: { Origin: config.frontendUrl },
       // CI: HTTPS with a throwaway self-signed certificate (scripts/tls-proxy.mjs).
       ignoreHTTPSErrors: true,
+      // Not actionTimeout's 10 s: a sign-up on the busy shared test database can take longer.
+      timeout: 30_000,
     })
     .then(timed);
 }

@@ -28,6 +28,8 @@ export function newHttpClient(origin: string = config.frontendUrl): Promise<APIR
       baseURL: config.apiUrl,
       extraHTTPHeaders: { Origin: origin },
       ignoreHTTPSErrors: true,
+      // Not actionTimeout's 10 s: a sign-up on the busy shared test database can take longer.
+      timeout: 30_000,
     })
     .then(timed);
 }
@@ -108,7 +110,8 @@ export async function expectJson<T extends z.ZodType>(
 ): Promise<z.infer<T>> {
   const text = await response.text();
   expect(response.status(), `${response.url()}: ${text}`).toBe(status);
-  const parsed = schema.safeParse(JSON.parse(text));
+  const body: unknown = JSON.parse(text);
+  const parsed = schema.safeParse(body);
   if (!parsed.success) {
     throw new Error(
       `${response.url()} answered a body of the wrong shape:\n${parsed.error.issues
@@ -116,7 +119,8 @@ export async function expectJson<T extends z.ZodType>(
         .join('\n')}\nBody: ${text.slice(0, 1500)}`,
     );
   }
-  return parsed.data;
+  // The body as sent, not zod's copy: that drops every field the schema doesn't list.
+  return body as z.infer<T>;
 }
 
 /** Expects a refusal: this status and error code. */

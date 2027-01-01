@@ -406,3 +406,8 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   run's summary, warning when a route's p95 is over its budget (1 s; 5 s for sign-up and sign-in,
   which hash the password and send an email). A limit that fails tests would fail every run on
   the shared test database in Singapore (3 s sign-ups from CI), not the backend.
+- **Lessons from the first run:** the server ignores socket messages sent before
+  `authenticated`, so the cleanup waits for it before resigning, then for `game_saved`, so the next
+  test reads a saved record. `expectJson` returns the body as sent: zod's parsed copy drops fields
+  the schema doesn't list. Requests may take 30 s (not `actionTimeout`'s 10 s) and API tests 60 s:
+  a file's first test signs up its players on the busy test database.

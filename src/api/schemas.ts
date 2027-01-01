@@ -154,7 +154,12 @@ const outcome = z.enum(['win', 'loss', 'draw', 'aborted']);
 
 export const pastGameSchema = z.object({
   gameId,
+  yourColor: color,
+  opponent: playerSchema,
+  result: resultSchema,
   outcome,
+  movesPlayed: z.number().int(),
+  endedAt: isoDate,
   bot: botSchema.nullable(),
   takebacks: z.number().int(),
   assisted: z.boolean(),

@@ -85,8 +85,15 @@ export async function endGameOf(player: ApiPlayer): Promise<void> {
     );
   } else if (game?.status === 'active') {
     const socket = await GameSocket.connect(game.gameId, { cookie: await player.cookie() });
+    // The server ignores anything sent before 'authenticated' (backend ws-server.ts), silently.
+    await socket.next('authenticated');
     socket.send({ type: 'resign' });
-    await Promise.race([socket.closed, new Promise((resolve) => setTimeout(resolve, 10_000))]);
+    // Saved before the next test reads the record or Past games (game_saved comes just before
+    // the close, backend #221).
+    await Promise.race([
+      socket.next('game_saved').catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, 10_000)),
+    ]);
     socket.close();
   }
   if (game) {

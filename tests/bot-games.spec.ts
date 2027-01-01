@@ -15,7 +15,7 @@ import type { Move } from '../src/chess.ts';
 import { FOOLS_MATE } from '../src/chess.ts';
 import { expect, test, type Player } from '../src/fixtures.ts';
 
-/** Juno, level 3: "Juno · Level 3" in the game, "Juno · Level 3 (≈1000)" in Past games. */
+/** Juno, level 3: "Juno · Level 3" in the game, "Juno · Level 3 (≈1200)" in Past games. */
 const JUNO = 'Juno';
 const JUNO_IN_GAME = 'Juno · Level 3';
 
@@ -46,7 +46,7 @@ test('the lobby offers Play vs computer; the setup lists the characters', async 
   await me.botSetup.expectOpen();
   // Eight levels and Custom.
   await expect(me.botSetup.opponents.getByRole('radio')).toHaveCount(9);
-  await expect(me.botSetup.character(JUNO)).toHaveAccessibleName('Juno, Level 3, about 1000 Elo');
+  await expect(me.botSetup.character(JUNO)).toHaveAccessibleName('Juno, Level 3, about 1200 Elo');
 });
 
 test("as White: the bot answers, mates with Fool's mate; Play again keeps the settings; then history", async ({

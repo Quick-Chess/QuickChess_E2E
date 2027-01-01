@@ -34,7 +34,7 @@ accessibility scan.
 playwright.config.ts   projects: setup → e2e; retries and reporters for CI
 src/config.ts          settings from the environment (zod)
 src/accounts.ts        new throwaway accounts (playerAccount, throwawayAccount)
-src/api.ts             backend API for setup only: signUpAccount, health
+src/api.ts             backend API for setup only: signUpAccount (sign-up + the email code), health
 src/fixtures.ts        test + white/black players (own browsers), phones, extraPlayer(), secondDevice(), startGame()
 src/a11y.ts            expectAccessible (axe-core), expectNoSidewaysScroll
 src/pages/             page objects (BotSetupPage, AnalysisPage for #14); expect…() methods assert

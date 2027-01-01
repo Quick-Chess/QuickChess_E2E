@@ -10,7 +10,7 @@ import { throwawayAccount } from '../../src/fixtures.ts';
 
 const SIGN_UP = '/api/auth/sign-up/email';
 
-test('sign-up answers 200 with the user and starts a session', async () => {
+test('signing up and verifying the email starts a session', async () => {
   const account = throwawayAccount();
   const player = await signUpPlayer(account);
   const me = await player.http.get('/me');

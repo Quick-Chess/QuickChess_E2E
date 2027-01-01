@@ -68,6 +68,9 @@ jobs:
       # Spectators per public game (backend #201): low, so tests/api/spectators.api.spec.ts reaches
       # the limit with three accounts. Read by the backend and the tests; older backends ignore it.
       MAX_SPECTATORS_PER_GAME: 2
+      # Every email verification code is this one (Quick-Chess/QuickChess_Backend#18): no email is sent
+      # here. Read by the backend and the tests (src/config.ts); older backends ignore it.
+      TEST_VERIFICATION_CODE: 123456
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - name: Check out the tests
@@ -160,8 +163,9 @@ jobs:
           export TRUST_PROXY_HOPS=0
           # Sign-in and sign-up limits per IP address (Quick-Chess/QuickChess_Backend#5, issue #49):
           # read from X-Real-IP, which only nginx sets. Here every browser and API test shares one
-          # count, and the suite signs up an account for most tests, so both are set high.
-          export RATE_LIMIT_SIGN_IN=1000 RATE_LIMIT_SIGN_UP=1000
+          # count, and the suite signs up an account for most tests, so both are set high. Each
+          # account also enters its email code (Quick-Chess/QuickChess_Backend#18).
+          export RATE_LIMIT_SIGN_IN=1000 RATE_LIMIT_SIGN_UP=1000 RATE_LIMIT_VERIFY_EMAIL=1000
           export PORT=3000 MAX_LIVE_GAMES=200 USE_TEST_DATABASE=true \
             CORS_ORIGINS="$FRONTEND_URL" \
             BETTER_AUTH_SECRET="$(openssl rand -hex 32)" BETTER_AUTH_URL="$API_URL"

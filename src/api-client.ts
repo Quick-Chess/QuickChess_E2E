@@ -6,7 +6,7 @@
  * with the browser suite or with other runs on the shared test database.
  */
 import { expect, request, type APIRequestContext, type APIResponse } from '@playwright/test';
-import { errorCodeOf } from './api.ts';
+import { errorCodeOf, signUpAccount } from './api.ts';
 import { config, type Account } from './config.ts';
 import { throwawayAccount } from './fixtures.ts';
 
@@ -28,16 +28,12 @@ export function newHttpClient(origin: string = config.frontendUrl): Promise<APIR
 }
 
 /**
- * Signs up a new throwaway account through better-auth (backend #138); the client keeps its
- * session. better-auth requires a `name`: the username, as the website sends it.
+ * Signs up a new throwaway account and verifies its email (signUpAccount); the client keeps its
+ * session.
  */
 export async function signUpPlayer(account: Account = throwawayAccount()): Promise<ApiPlayer> {
   const http = await newHttpClient();
-  const { username, email, password } = account;
-  const response = await http.post('/api/auth/sign-up/email', {
-    data: { username, email, password, name: username },
-  });
-  expect(response.status(), await response.text()).toBe(200);
+  await signUpAccount(http, account);
   return { account, http, cookie: () => cookieHeader(http) };
 }
 

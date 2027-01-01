@@ -30,9 +30,9 @@ export async function errorCodeOf(response: APIResponse): Promise<string | undef
 }
 
 /**
- * Signs a new account up through better-auth (backend #138); the client keeps its session. Every
- * account is new (src/accounts.ts), so any refusal is a real error. better-auth requires a
- * `name`: the username, as the website sends it.
+ * Signs a new account up through better-auth (backend #138) and verifies its email with the test
+ * code; the client keeps its session. Every account is new (src/accounts.ts), so any refusal is a
+ * real error. better-auth requires a `name`: the username, as the website sends it.
  */
 export async function signUpAccount(api: APIRequestContext, account: Account): Promise<void> {
   const { username, email, password } = account;
@@ -42,6 +42,18 @@ export async function signUpAccount(api: APIRequestContext, account: Account): P
   if (response.status() !== 200) {
     throw new Error(
       `Signing up ${username} failed: ${response.status()} ${await errorCodeOf(response)}`,
+    );
+  }
+  // A backend before #18 signs the account in at once: there is no code to enter.
+  const { cookies } = await api.storageState();
+  if (cookies.some((cookie) => cookie.name === 'qc.session_token')) return;
+  const verified = await api.post('/api/auth/email-otp/verify-email', {
+    data: { email, otp: config.verificationCode },
+  });
+  if (verified.status() !== 200) {
+    throw new Error(
+      `Verifying ${username}'s email failed: ${verified.status()} ${await errorCodeOf(verified)}. ` +
+        "Is the backend's TEST_VERIFICATION_CODE the same as the tests'?",
     );
   }
 }

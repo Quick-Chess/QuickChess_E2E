@@ -4,10 +4,13 @@ import { expect, test, throwawayAccount } from '../src/fixtures.ts';
 test.describe('Without a session', () => {
   test.use({ signedIn: false });
 
-  test('signing up creates the account and opens the lobby', async ({ white }) => {
+  test('signing up and verifying the email creates the account and opens the lobby', async ({
+    white,
+  }) => {
     const account = throwawayAccount();
     await white.signup.goto();
     await white.signup.submit(account);
+    await white.signup.verifyEmail();
 
     await expect(white.page).toHaveURL(/\/lobby$/);
     await white.header.expectLoggedInAs(account.username);

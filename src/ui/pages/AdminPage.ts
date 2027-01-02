@@ -1,4 +1,4 @@
-/** /admin: the admin area (frontend #153): Overview, Logs and Users. */
+/** /admin: the admin area (frontend #153, #175): Overview, Logs, Bot games and Users. */
 import { expect, type Locator, type Page } from '@playwright/test';
 
 export class AdminPage {
@@ -8,6 +8,45 @@ export class AdminPage {
     await this.page.goto('/admin');
     await expect(this.page.getByRole('heading', { name: 'Overview' })).toBeVisible();
     await expect(this.page.getByRole('region', { name: 'Games', exact: true })).toBeVisible();
+  }
+
+  /** The Overview's bot numbers (frontend #175): the engine's state is one of its words. */
+  async expectBotNumbers(): Promise<void> {
+    const bots = this.page.getByRole('region', { name: 'Games against the computer', exact: true });
+    await expect(bots).toBeVisible();
+    await expect(bots.getByText(/^(Ready|Degraded|Unavailable|Off)$/)).toBeVisible();
+    await expect(
+      this.page.getByRole('region', { name: 'Games against the computer, last 24 hours' }),
+    ).toBeVisible();
+  }
+
+  /** The Bot games screen (frontend #175): 7 days by default; the totals, or none in the range. */
+  async openBotGames(): Promise<void> {
+    await this.tab('Bot games').click();
+    await expect(this.page.getByRole('heading', { name: 'Bot games', level: 1 })).toBeVisible();
+    await expect(this.page.getByRole('button', { name: '7 days' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await this.expectBotGamesLoaded();
+  }
+
+  async chooseBotRange(range: '7 days' | '30 days'): Promise<void> {
+    await this.page.getByRole('button', { name: range }).click();
+    await expect(this.page.getByRole('button', { name: range })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await this.expectBotGamesLoaded();
+  }
+
+  /** The shared test database may or may not have bot games in the range: either answer. */
+  private async expectBotGamesLoaded(): Promise<void> {
+    await expect(
+      this.page
+        .getByRole('region', { name: 'Totals', exact: true })
+        .or(this.page.getByText('No games against the computer in this range.')),
+    ).toBeVisible();
   }
 
   async openLogs(): Promise<void> {
@@ -77,7 +116,7 @@ export class AdminPage {
     await expect(this.page.getByText("This account isn't an admin.")).toBeVisible();
   }
 
-  private tab(name: 'Overview' | 'Logs' | 'Users'): Locator {
+  private tab(name: 'Overview' | 'Logs' | 'Bot games' | 'Users'): Locator {
     return this.page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name });
   }
 }

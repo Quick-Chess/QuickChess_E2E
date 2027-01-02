@@ -1,6 +1,8 @@
 /** The board follows the rules: illegal moves and the wrong turn do nothing; check is announced. */
 import { CHECK, OPENING } from '#src/data/chess.ts';
-import { startGame, test } from '#src/fixtures/ui.ts';
+import { startGame, reuseAccounts, test } from '#src/fixtures/ui.ts';
+
+reuseAccounts();
 
 test('an illegal move does nothing: the piece stays and it is still your move', async ({
   white,

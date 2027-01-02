@@ -1,6 +1,8 @@
 /** A declined draw lets the game go on. */
 import { OPENING } from '#src/data/chess.ts';
-import { expect, startGame, test } from '#src/fixtures/ui.ts';
+import { expect, startGame, reuseAccounts, test } from '#src/fixtures/ui.ts';
+
+reuseAccounts();
 
 test('a declined draw: the game goes on and a draw can be offered again', async ({
   white,

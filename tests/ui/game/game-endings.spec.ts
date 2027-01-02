@@ -1,6 +1,8 @@
 /** Other ways a game ends: resignation and a draw by agreement. */
 import { OPENING } from '#src/data/chess.ts';
-import { startGame, test } from '#src/fixtures/ui.ts';
+import { startGame, reuseAccounts, test } from '#src/fixtures/ui.ts';
+
+reuseAccounts();
 
 test('resigning ends the game: the opponent wins, both see it and it is saved', async ({
   white,
@@ -41,8 +43,9 @@ test('a player can join by typing the game id in the lobby', async ({ white, bla
   await white.lobby.goto();
   const gameId = await white.lobby.createGame('white');
   await black.lobby.goto();
+
   await black.lobby.join(gameId);
+
   await white.game.expectYourMove();
-  await black.game.resign();
-  await white.game.expectResult('You won', 'Black resigned.');
+  await black.game.expectOpponentToMove('White');
 });

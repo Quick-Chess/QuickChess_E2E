@@ -45,7 +45,7 @@ src/                        imported as #src/… (package.json "imports")
   api/bots.ts               bot games over the API
   api/timing.ts             every request's time, by route (reporting/api-timings-reporter.ts reports them)
   api/matchmaking.ts        Play over the API (play, search), for both suites' Play tests
-  fixtures/ui.ts            browser test: white/black (own browsers), phones, extraPlayer(), secondDevice(), startGame()
+  fixtures/ui.ts            browser test: reuseAccounts(), white/black (own browsers), phones, extraPlayer(), guest, secondDevice(), startGame()
   fixtures/api.ts           API test: reusePlayers(), newPlayer(), liveGame(), openSocket(), takeSeat(), game()
   fixtures/api-players.ts   API players for browser tests (apiPlayer, disposeApiPlayers)
   ui/pages/                 page objects; their expect…() methods assert
@@ -64,9 +64,10 @@ scripts/                    serve-frontend.mjs (Amplify-like static server), sum
 
 - Tests act and assert like a player: roles and labels, the visible text. No sleeps
   (`waitForTimeout` is a lint error); wait for states. Details: docs/writing-tests.md.
-- Each browser test plays **its own game on accounts of its own** (signed up when it starts) and finds
-  the game by id: one device per account and one game per player (backend #163, #175) rule out
-  sharing. Tests that sign in or out use `signedIn: false`.
+- One behaviour per test. A browser spec file starts with `reuseAccounts()`: its tests run in order
+  and share White, Black and the extra players, whose games are ended after each test; games are
+  found by id, never by counts. Tests that sign in or out use `signedIn: false` (new accounts);
+  public pages use `guest` (no account).
 - API tests: one behaviour per test; a file's tests share its players (`reusePlayers()`), freed
   after each test; `newPlayer()` only for an account whose session ends or is deleted. Answers are
   checked with `expectJson` and a schema from `src/api/schemas.ts`.

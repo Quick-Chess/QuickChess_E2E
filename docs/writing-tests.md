@@ -86,6 +86,7 @@ log in through the form.
 - **Accounts beyond White and Black:** use `extraPlayer()` or `throwawayAccount()` (`e2etmp_…`,
   removed by the nightly cleanup). Never add fixed accounts (docs/test-accounts.md).
 - **New screen?** Add it to `ui/accessibility/accessibility.spec.ts` and, if players use it on phones, to
-  `ui/devices/mobile.spec.ts`.
+  `ui/devices/mobile.spec.ts`. An admin screen: scan it in `ui/admin/admin.spec.ts`, whose tests
+  share the run's one admin account (the `admin` fixture) and so run one after another.
 - **New P0 flow?** Add it here, and the frontend or backend change that needs it gets tested on
   its own pull request automatically.

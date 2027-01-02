@@ -427,3 +427,21 @@ considered, and why. Newest step at the bottom. Format: **Decision** — why. _A
   up an account they never used before.
 - **What a shared account can't check:** counts and empty lists (the record, "No public games
   yet"). Those tests use new accounts, or check the game by its id.
+
+## Step 27 — The admin area: an admin account per run (GitHub issue #95, frontend #153)
+
+- **Why:** the frontend's admin area needs an admin flow and axe scans, and no test could sign in
+  as an admin: the backend creates its default admin only when missing, so the fixed `e2e_admin`
+  kept the random password of the first run of the day.
+- **Decided:** `e2e.yml` names the admin `e2etmp_adm_<run id>_<attempt>` with a new random
+  password (masked), and passes both to the suite. No secrets (a reusable workflow only sees its
+  caller's); the nightly cleanup deletes the account after 7 days, like any `e2etmp_` account.
+- **One device per account:** the `admin` fixture signs the admin in once per worker and reuses
+  that session, and `ui/admin/admin.spec.ts` is the only file that uses it, its tests one after
+  another (`reuseAccounts()`). The admin screens' axe scans are there, not in
+  `accessibility.spec.ts`, for the same reason.
+- **One behaviour per test (Steps 25, 26):** the Overview, Logs and Users each, then a ban, a
+  lifted ban and "sign out everywhere". Those three end the player's session, so each signs up a
+  new player (`extraPlayer({ fresh: true })`); the rest use the file's White.
+- **Local runs:** without `E2E_ADMIN_USERNAME` and `E2E_ADMIN_PASSWORD` the admin's tests are
+  skipped; the player's tests always run.

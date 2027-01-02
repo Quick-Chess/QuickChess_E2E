@@ -7,6 +7,9 @@
  *          engine), touch screens; Android plays White, iPhone Black
  *   extraPlayer()  a third player on a throwaway account made for this test (nightly cleanup
  *          removes it), for "the game is full" and similar
+ *   admin  the run's admin account (config.admin, frontend #153), signed in, in its own Chromium
+ *          context. Signed in once per worker and its session reused: one device per account, so
+ *          only tests/ui/admin/admin.spec.ts uses it, one test at a time.
  *   secondDevice(player)  the same account on another device (an emulated Pixel 7, Chromium),
  *          logged out: for one device per account (backend #163). Use it with
  *          `signedIn: false`: logging in there signs the first device out.
@@ -41,11 +44,12 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import { playerAccount, throwawayAccount, type Account, type Side } from '#src/data/accounts.ts';
-import { apiContext, signUpAccount } from '#src/api/setup.ts';
+import { apiContext, errorCodeOf, signUpAccount } from '#src/api/setup.ts';
 import { cookieHeader, newHttpClient, type SavedSession } from '#src/api/http.ts';
 import { endGameOf } from '#src/api/pool.ts';
 import type { Move } from '#src/data/chess.ts';
 import { config } from '#src/config/env.ts';
+import { AdminPage } from '#src/ui/pages/AdminPage.ts';
 import { AnalysisPage } from '#src/ui/pages/AnalysisPage.ts';
 import { BotSetupPage } from '#src/ui/pages/BotSetupPage.ts';
 import { GamePage } from '#src/ui/pages/GamePage.ts';
@@ -64,6 +68,7 @@ export class Player {
   readonly header: Header;
   readonly botSetup: BotSetupPage;
   readonly analysis: AnalysisPage;
+  readonly admin: AdminPage;
 
   constructor(
     readonly page: Page,
@@ -80,6 +85,7 @@ export class Player {
     this.header = new Header(page);
     this.botSetup = new BotSetupPage(page);
     this.analysis = new AnalysisPage(page);
+    this.admin = new AdminPage(page);
   }
 
   get name(): string {
@@ -107,6 +113,27 @@ interface TestAccount {
 const sharedAccounts = new Map<string, Map<Side, Promise<TestAccount>>>();
 /** The extra players' accounts, per spec file, in the order tests ask for them. */
 const sharedExtras = new Map<string, Promise<TestAccount>[]>();
+
+/**
+ * The admin's session, signed in once per worker: a second sign-in would end the first (one
+ * device per account), so every admin test in this worker uses this one.
+ */
+let adminSession: Promise<TestAccount> | undefined;
+
+async function signInAdmin(): Promise<TestAccount> {
+  if (!config.admin)
+    throw new Error('No admin account: set E2E_ADMIN_USERNAME and E2E_ADMIN_PASSWORD');
+  const { username, password } = config.admin;
+  const api = await apiContext();
+  const response = await api.post('/api/auth/sign-in/username', { data: { username, password } });
+  if (response.status() !== 200) {
+    const code = (await errorCodeOf(response)) ?? '';
+    throw new Error('Signing in the admin failed: ' + String(response.status()) + ' ' + code);
+  }
+  const storageState = await api.storageState();
+  await api.dispose();
+  return { account: { side: 'white', username, password, email: '' }, storageState };
+}
 
 /** A new throwaway account, signed up and logged in (its session kept in memory). */
 async function signUpExtra(): Promise<TestAccount> {
@@ -154,6 +181,8 @@ interface Fixtures {
   secondDevice: (player: Player) => Promise<Player>;
   /** A visitor with no account, in Chromium: for the pages anyone can open. Signs nobody up. */
   guest: Page;
+  /** The run's admin (config.admin), signed in, in its own Chromium context. */
+  admin: Player;
 }
 
 interface WorkerFixtures {
@@ -346,6 +375,14 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     const visitor = await openPlayer(browser, throwawayAccount(), 'guest', testInfo, {});
     await use(visitor.player.page);
     await closePlayer(visitor, testInfo);
+  },
+
+  admin: async ({ browser }, use, testInfo) => {
+    adminSession ??= signInAdmin();
+    const { account, storageState } = await adminSession;
+    const opened = await openPlayer(browser, account, 'admin', testInfo, { storageState });
+    await use(opened.player);
+    await closePlayer(opened, testInfo);
   },
 
   secondDevice: async ({ browser }, use, testInfo) => {

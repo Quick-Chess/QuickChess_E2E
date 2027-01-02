@@ -53,7 +53,7 @@ src/                        imported as #src/… (package.json "imports")
 tests/
   setup/                    backend-ready.setup.ts (the backend is ready)
   api/<area>/               auth, games, realtime, spectating, history, bots, platform, matchmaking
-  ui/<area>/                auth, lobby, game, spectating, history, bots, devices, accessibility, site, matchmaking
+  ui/<area>/                auth, lobby, game, spectating, history, bots, devices, accessibility, site, matchmaking, admin
 scripts/                    serve-frontend.mjs (Amplify-like static server), summary.mjs (CI summary),
                             report-site.mjs (the report home page), tls-proxy.mjs (HTTPS in CI)
 .github/workflows/          e2e.yml (reusable: builds both apps, runs, uploads the report site), pr-checks.yml,
